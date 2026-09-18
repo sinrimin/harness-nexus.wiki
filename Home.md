@@ -21,23 +21,23 @@ the historical roadmap).
 
 | Guide | Covers |
 | ----- | ----- |
-| [Authentication](features/authentication.md) | users, roles, JWT sessions, personal access tokens |
-| [Credentials](features/credentials.md) | named secrets, `${cred:…}` injection, encryption at rest |
-| [MCP management](features/mcp-management.md) | upstream servers, aggregated `/mcp` outlet, tool inspection |
-| [Profiles & installation](features/profiles-and-installation.md) | profile bundles, `hnx install`, the Claude Code marketplace emitter |
-| [Resources](features/resources.md) | skills, hooks, sub-agents, rules, commands |
-| [Skill hub](features/skill-hub.md) | marketplace browse + multi-source skill search |
-| [LLM providers](features/llm-providers.md) | provider routes, model discovery, multi-model |
-| [Machines & daemon](features/machines-and-daemon.md) | enrollment, the `hnx` daemon, inventory reports |
-| [Remote deploy & import](features/remote-deploy.md) | deploy jobs, inventory scan/diff/import |
-| [Portal chat](features/chat.md) | chatting with agents, sessions, the composer, permissions |
-| [Harness runtime management](features/harness-runtime-management.md) | installing/upgrading the agent CLIs, provider config push |
-| [Supported agents](features/supported-agents.md) | the per-agent capability matrix |
+| [Authentication](authentication.md) | users, roles, JWT sessions, personal access tokens |
+| [Credentials](credentials.md) | named secrets, `${cred:…}` injection, encryption at rest |
+| [MCP management](mcp-management.md) | upstream servers, aggregated `/mcp` outlet, tool inspection |
+| [Profiles & installation](profiles-and-installation.md) | profile bundles, `hnx install`, the Claude Code marketplace emitter |
+| [Resources](resources.md) | skills, hooks, sub-agents, rules, commands |
+| [Skill hub](skill-hub.md) | marketplace browse + multi-source skill search |
+| [LLM providers](llm-providers.md) | provider routes, model discovery, multi-model |
+| [Machines & daemon](machines-and-daemon.md) | enrollment, the `hnx` daemon, inventory reports |
+| [Remote deploy & import](remote-deploy.md) | deploy jobs, inventory scan/diff/import |
+| [Portal chat](chat.md) | chatting with agents, sessions, the composer, permissions |
+| [Harness runtime management](harness-runtime-management.md) | installing/upgrading the agent CLIs, provider config push |
+| [Supported agents](supported-agents.md) | the per-agent capability matrix |
 
 ## For developers
 
-- [Documentation map](dev/README.md) — what PRD / design / research docs are, indexed by phase
-- [Historical roadmap](dev/roadmap.md) — phase status through Phase 9 W16 (2026-09); forward planning now lives in [issues + milestones](https://github.com/sinrimin/harness-nexus/milestones)
+- [Documentation map](doc-map.md) — what PRD / design / research docs are, indexed by phase
+- [Historical roadmap](roadmap.md) — phase status through Phase 9 W16 (2026-09); forward planning now lives in [issues + milestones](https://github.com/sinrimin/harness-nexus/milestones)
 - Development workflow (issues, branches, verification, releases): [CONTRIBUTING.md](https://github.com/sinrimin/harness-nexus/blob/main/CONTRIBUTING.md)
 
 > The maintainer's local verification-rig notes (`test-rig.md`) are
