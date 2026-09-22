@@ -106,3 +106,13 @@ description clamped 512, `input.hint` clamped 256, malformed rows skipped)
   review command (1m17s turn, honest verdict — the rig container has no
   bubblewrap so its sandbox can't launch; environment limit, not a pipeline
   issue; clean turn end, composer re-enabled).
+
+## Post-ship fix (#9, 2026-09-22): commits dismiss the palette; Tab commits
+
+`pickCommand` filled `/name ` but never dismissed the palette — and the
+keyword-change effect reset `paletteDismissed` right back, so the list kept
+showing after every commit until Escape. Now every commit (bare Enter, mouse
+click, and NEW: Tab while the palette is open) marks the keyword it filled
+(a ref, so the reopen-on-new-keyword rule survives), fills the Sender, and
+closes the palette — the filled text in the Sender is the review affordance.
+Escape semantics unchanged; typing a new `/`-keyword reopens as before.
