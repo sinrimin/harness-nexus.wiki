@@ -133,3 +133,28 @@ server — that is the derived default doing its job.
   verifies — MCP merge is the C2 deliverable; the rest ships when verified.
 - Offline config cache, hybrid connection broker (parent design: deferred).
 - Config hot-reload inside a running shim (config applies next session).
+
+## Post-ship fix (#7, 2026-09-22): the outlet now accepts machine PATs
+
+Found during #6's rig E2E: a profile whose MCP entry resolves SERVER-dialed
+(e.g. `context7` — global row, header references a non-distributable
+`${cred:context7-key}`) deployed fine to claude-code, CC reported the shim
+`✔ Connected`, but the shim served **0 tools**. Chain: the emitter's
+`.mcp.json` carries no user PAT by design → `hnx mcp serve` dials the
+`/mcp?profile=…` outlet with the machine's PAT → the root auth hook NULLS
+machine-ctl tokens (REST blast radius) → the outlet gate 401'd → the
+passthrough upstream failed, silently yielding an empty tool set.
+
+Fix (mirrors the 3.5 emitter's token acceptance): the outlet gate
+(`mcp/proxy.ts`) resolves a Bearer machine-ctl PAT itself into the machine's
+OWNER, sets `req.user`, and the ordinary profile-visibility check applies —
+a machine token gains consumption of its owner's VISIBLE profiles'
+aggregated MCP, strictly weaker than the /ctl control it already grants. The
+REST API still rejects machine tokens everywhere else; marketplace-scope
+PATs remain outlet-refused (URL-capability tokens only).
+
+Tests: `server/test/outlet-auth.test.ts` (machine PAT passes the gate;
+foreign personal profile → 403 `PROFILE_ENTRY_NOT_ACCESSIBLE`; anonymous 401;
+marketplace PAT 401; REST rejection unchanged) + a smoke `[#7]` pair.
+Rig-verified: full stdio handshake through the shim now lists
+`context7__resolve-library-id` / `context7__query-docs`.
