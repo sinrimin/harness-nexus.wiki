@@ -158,3 +158,37 @@ foreign personal profile → 403 `PROFILE_ENTRY_NOT_ACCESSIBLE`; anonymous 401;
 marketplace PAT 401; REST rejection unchanged) + a smoke `[#7]` pair.
 Rig-verified: full stdio handshake through the shim now lists
 `context7__resolve-library-id` / `context7__query-docs`.
+
+## Post-ship follow-ups (#7, 2026-09-22): tool schemas, settle race, permission cards
+
+Three follow-ups found while the user E2E'd the outlet through the shim
+(branch `fix/7-outlet-followups`, merged `(#7)`):
+
+1. **The outlet dropped tool input schemas.** `buildSession` registered
+   tools through the MCP SDK's `registerTool` zod-config path; that path
+   re-encodes schemas and silently yields empty ones for passthrough JSON
+   Schema. CC read `properties: {}`, called the tool with NO arguments, and
+   the upstream rejected it ("CC says no context7"). `buildSession` is now a
+   low-level `Server` with explicit `ListTools`/`CallTool` handlers that
+   pass `registry.listTools()`'s `inputSchema` verbatim. Rule of thumb: the
+   outlet is a PASSTHROUGH — never re-encode an upstream tool schema.
+2. **Connect settle race (`mcp-runtime`).** `connectOne` flipped
+   `connected` BEFORE `refreshTools` fetched the tool list; a client that
+   lists tools immediately (CC boots that way) could win the race and get
+   0 tools from a perfectly healthy upstream. Order is now: connect →
+   `refreshTools` → only then flip to `connected`.
+3. **Permission/elicitation cards and turn.cancel.** Resolutions were not
+   ring-recorded, so a session switch (resync rebuilds from the ring)
+   resurrected an already-answered card; and `chat:turn.cancel` left
+   pending cards open, so a turn blocked on a permission could never be
+   stopped from the UI. `chat:permission.respond` / `chat:elicitation.respond`
+   now push a `permission_resolved` / `elicitation_resolved` ring record
+   after forwarding, and `chat:turn.cancel` settles every pending card
+   (answering the agent `cancelled`) before issuing `session/cancel`.
+
+Tests: `cli/test/chat.test.ts` (a responded permission rides the ring as
+`permission_resolved`; `turn.cancel` settles pending permission AND
+elicitation cards, late responds get `unknown-permission`). Rig-verified:
+outlet `ListTools` carries full `context7__*` schemas, a real call
+round-trips through the shim, and no-delay probes list both tools every
+time.

@@ -341,3 +341,31 @@ Fix (branch `fix/p9-w7-codex-timestamp-dialect`):
   `server/test/sessions-route.test.ts` (fake daemon replying `+00:00` → 200).
 
 Rig after deploy: codex 1.8s · claude 2.3s · deepseek 0.02s, all 200.
+
+## Post-ship fix (#8, 2026-09-22): a user history item is a turn boundary
+
+Symptom (rig E2E, claude-code): after switching away and back (history
+replay), a turn's reply rendered ABOVE its question — the question row was
+followed immediately by the NEXT question. The ring itself was verified
+correct via a socket driver (`U:Q1 → thought_delta → message_delta →
+U:Q2 → … → turn_result`), so the reorder was web-side.
+
+Root cause: the fold's `history` action appended a user row without closing
+the current assistant step — and `turn_result` (which the claude replay
+producer only appends ONCE, at the end of the whole batch) is the sole event
+that closes a step. Turn N's deltas therefore `patchStep`ed turn N−1's
+still-open step, which renders above turn N's user row. The live path was
+never affected (`user_message` sweeps and opens a fresh step).
+
+Fix (`fold.ts`): a user history item closes the open step
+(`currentStepIdx: -1`, `stepClosed: true`) — so the following deltas open a
+NEW step below the user row, mirroring the live action's semantics. The
+boundary applies even when the item renders no blocks (empty text): the turn
+break is real regardless. Daemon side deliberately unchanged — the
+fold-level boundary covers all three history producers uniformly, instead of
+reconstructing per-turn `turn_result`s on the wire.
+
+Verification: `apps/web` gained vitest (the `"test"` placeholder is now
+real); `src/components/chat/fold.test.ts` replays the exact dumped sequence
+plus empty-block, with-markers, and resync-idempotence cases — and was
+confirmed to fail against the pre-fix fold.
