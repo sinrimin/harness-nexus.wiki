@@ -124,9 +124,15 @@ per-command timeout with SIGTERM→SIGKILL, throttled stdout/stderr tail into
 The blocker: `version` was hardcoded `'1.0.0'` at create and absent from
 `updateProfileSchema` — a marketplace update was IMPOSSIBLE to publish. Now
 `PATCH /api/profiles/:id` accepts `version` (`min(1).max(64)`), and the web
-Profiles page gained an Edit dialog (name / description / version — `target`
-stays immutable, entries are shaped at create time). Row menu → Edit; the
-row itself shows the current `v<version>` badge.
+Profiles page gained an Edit dialog (name / description / version **+ the
+entry checkboxes** — MCP servers and per-kind resources, preselected from the
+stored rows; `target` stays immutable). Saving rebuilds `entries` from the
+checkbox state and carries `pinnedVersion`/`installOptions` over for
+still-selected ids; entries whose target no longer appears in the caller's
+lists drop out — saving self-heals dead references instead of 409-ing
+forever. The create dialog shares the same picker component
+(`EntryPickers` + `useEntryLists` + `buildEntries` in `Profiles.tsx`).
+Row menu → Edit; the row itself shows the current `v<version>` badge.
 
 ### Web
 
