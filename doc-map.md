@@ -137,3 +137,11 @@ the code; the historical [`roadmap.md`](./roadmap.md) (phase status) is here.
 ### Decisions (adr/)
 
 - [`adr/0001-initial-stack.md`](./adr/0001-initial-stack.md) — stack rationale.
+
+### Issue-era designs (issue-driven workflow, 2026-09 onward)
+
+New work is anchored on GitHub issues (see the repo's `CONTRIBUTING.md`);
+these are the durable design docs that came out of it.
+
+- Design: [`design-fast-session-pipeline.md`](design-fast-session-pipeline.md) — issue #2, shipped: pinned adapter provisioning (`~/.hnx/acp-adapters`, npx fallback, kill switch), the idempotent dist patch set (skip-redundant-setmodel-on-resume on the claude wrapper), and live-channel listings (`liveConnectionFor`). Rig: claude listing 2.7s → 0.13s, resume-open 6.1s → ~1.2s.
+- Design: [`design-adapter-prewarm.md`](design-adapter-prewarm.md) — issues #3–#4, shipped: the per-target, machine-scoped adapter pre-warm pool (`machines.chat_prewarm`, strict replace-semantics map; pool holds ONE initialized adapter per target, consumed on open, idle TTL 120s, dsh tap armed at prewarm time). Rig: dsh 1.5s → 59–206ms, codex 2.3s → 199ms, claude 1.2s → 666ms, opencode 2.5s → 846–887ms.
