@@ -268,3 +268,20 @@ being *viewed*, conflating view state with run state. OPENED = a blue
 dot (`--signal`, the system's live color) instead of the muted gray one.
 The channel tab strip mirrors the green dot for busy channels (the tab
 change itself is noted in the W11 doc). Rig-verified in both states.
+
+## Post-ship update — rail rework (#13, 2026-09-23, same-day refinement)
+
+#12 got the dot COLORS right but not the layout. Reworked to the
+ZCode reference: single-line rows (title truncated + relative time —
+the "Resume"/"open"/"working" second line is gone, details in the
+tooltip), rows indented under the folder header with the status dot in
+the freed left gutter, per-cwd COLLAPSIBLE folders, and a hover "+"
+per folder that opens a channel with that cwd DIRECTLY (no DirPicker).
+
+Also fixed the stale-open bug hit during testing: rows consulted the
+listing's moment-in-time `openChannelId` stamp for "open", so a channel
+closed in another window left a dead blue dot until the next listing
+refresh. The user-wide `chat:channels` push is realtime for every
+window — the stamp is dropped; a row is open iff the live channel map
+contains its native session id. Rejoin-on-click now uses that channel's
+id directly.
