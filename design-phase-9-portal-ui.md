@@ -285,3 +285,19 @@ refresh. The user-wide `chat:channels` push is realtime for every
 window — the stamp is dropped; a row is open iff the live channel map
 contains its native session id. Rejoin-on-click now uses that channel's
 id directly.
+
+## Post-ship update — live title sync (#14, 2026-09-23)
+
+New sessions sat on "Untitled" until an unrelated listing refresh:
+titles are written by each TARGET's native store around the first turn
+(claude-code/codex/opencode derive from the first prompt — claude later
+REPLACES it with an async summary; dsh/pi scan the transcript file),
+and the rail only pulled on mount / channel ready / close / manual
+refresh.
+
+The fix is deliberately two small pieces (an earlier draft polled for
+the summary replacement — cut as over-engineered in review): the ACTIVE
+channel's row shows the fold's FIRST USER PROMPT as an optimistic title
+while the vendor title is absent, and every TURN END pulls the listing
+once past the daemon TTL and re-renders. A late async rewrite surfaces
+on the next turn end or a manual refresh — good enough, no polling.
