@@ -11,7 +11,10 @@ our pi façade rejects) — so the queue lives in OUR stack.
 
 ## Decisions (recorded on the issue)
 
-- Queue UI: a CHIP above the composer (Zed-style), not a transcript row.
+- Queue UI: a CHIP floating ABOVE the composer card — outside it, right-
+  aligned (2026-09-23 refinement: inside the card it read as an attachment
+  preview; the user asked for it to hover above the Sender instead), never a
+  transcript row (it is a sender affordance, not history).
 - Depth 1 — a second parked send bounces `QUEUE_FULL`.
 - The parked entry is cancellable (chip `×`) and editable — edit is
   TAKE-BACK-TO-DRAFT: click returns the content to the composer and drops
@@ -56,8 +59,8 @@ our pi façade rejects) — so the queue lives in OUR stack.
   writable mid-turn; the trigger tooltip shows "applies from the next
   turn" while a turn runs). While `turnActive` with a non-empty draft, the
   primary Send (title "Queue message") renders ALONGSIDE Stop; empty draft
-  is Stop-only. The chip: clock glyph + label + mono preview + take-back
-  (pencil) + cancel (×).
+  is Stop-only. The chip (rendered by `AgentSession.tsx`, floating above the
+  card): clock glyph + label + mono preview + take-back (pencil) + cancel (×).
 - `AgentSession.tsx`: `send()` no longer bounces on `turnActive` — mid-turn
   it skips the optimistic `user_message` dispatch (the chip is the
   projection; the fold adds the row at flush), acks `queued:true` as a
