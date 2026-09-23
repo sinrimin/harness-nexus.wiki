@@ -34,7 +34,10 @@ unchanged C4 job pipeline (queue / replay / progress / result).
     `{version: 2, plugins: {"p@mp": [{scope, installPath, version, …}]}}`
 - **CC decides updates by version number.** The emitter writes
   `profile.version` into `plugin.json` and the marketplace entry, so
-  content-only changes with a frozen version are invisible
+  content-only changes with a frozen version are invisible (#18 made this
+  moot: versions are auto-numbered — decimal, carry at 16 — and bump
+  exactly when the profile's entries change; the web no longer offers a
+  manual version field)
   ("already at the latest version"). A version bump IS the publish act.
 
 ## Design
