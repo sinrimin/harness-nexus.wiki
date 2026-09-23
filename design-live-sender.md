@@ -75,9 +75,34 @@ our pi façade rejects) — so the queue lives in OUR stack.
 | Turn running, change a select | forwarded immediately; the running turn keeps its pinned config — applies from the next turn (claude-code may apply sooner; dsh/pi have no permission modes at all) |
 | Turn running, send | parks (chip + toast); `QUEUE_FULL` if the slot is taken |
 | Turn running, chip × / pencil | slot dropped atomically server-side (pencil also refills the draft) |
-| Turn ends (idle) | `queue_state(null, flushed:true)` → chip becomes the next turn's user row → forwarded prompt runs |
+| Turn ends (idle) | `queue_state(null, flushed:true)` → `user_message` echo → forwarded prompt runs |
 | Stop pressed | turn cancelled AND the parked entry dropped (`flushed:false`) |
 | Page refresh / second tab | `queue_state` replayed on reattach — the chip restores |
+
+## Multi-viewer (#11, 2026-09-23)
+
+Two gaps surfaced when two windows of the same account watched one
+session:
+
+- **Prompt echo.** The daemon's live stream never carries the user's own
+  message (ACP `session/update` is agent-side), so the user row existed
+  only on the sending tab's optimistic dispatch — every other viewer saw
+  just the agent's rows. The SERVER now emits a `user_message` stream
+  event (`{kind:'user_message', blocks}`) to the room on BOTH send paths
+  (direct and queue flush); the web dropped the optimistic dispatch and
+  the fold's flush-row workaround, so the echo is the single source of
+  truth. No adapter can double-render it: no live user-item kind exists.
+- **Turn state after refresh.** The fold's history ingestion rebuilds
+  from scratch and force-closes running rows, so a viewer (re)joining
+  mid-turn landed with `turnActive=false` (Send where Stop belongs) even
+  though `LiveSession.busy` was true. When the server relays a history
+  batch for a busy session it follows it with a synthetic
+  `session_status {state:'active'}` — same socket, emitted after the
+  history event, so the rebuild-then-set order is guaranteed.
+
+Verified with two simultaneous rig viewers: live echo on the passive
+tab (no refresh), mid-turn join AND mid-turn refresh both restore the
+user row and the Stop button.
 
 ## Test & verification
 
@@ -86,8 +111,9 @@ our pi façade rejects) — so the queue lives in OUR stack.
   lifecycle test covers park → `QUEUE_FULL` → rejoin replay → idle flush
   (forwarded prompt + `flushed:true`) → turn-cancel drop with a no-flush
   counter assertion.
-- `apps/web` `fold.test.ts`: queue slice set/clear, flush→user-row
-  conversion, cancel-clear adds no row.
+- `apps/web` `fold.test.ts`: queue slice set/clear, flush clear adds no
+  row (the `user_message` echo paints it), echo starts the turn for a
+  non-sending viewer, cancel-clear adds no row.
 - Rig E2E (agent-browser, live claude-code session): selects enabled
   mid-turn; 排队发送+停止生成 coexist; chip + toast on queue; `QUEUE_FULL`
   on a second; the sleep-45 turn's end auto-flushed 排队消息A (fold made
