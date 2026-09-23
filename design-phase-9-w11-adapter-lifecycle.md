@@ -569,3 +569,10 @@ Rig note for future debugging: "channels stay live after the browser
 left" on a shared rig is NOT a viewer-gone leak while the OWNER has any
 window open (user-scoped liveness) — check for the user's own live
 `/app` socket before suspecting the reap.
+
+## Post-ship update — busy tabs show a green dot (#12, 2026-09-23)
+
+The tab strip's busy mark was a faint `bg-current opacity-40` pulsing
+dot; it is now a static green dot (`--ok`), matching the session rail's
+running mark (ZCode-style, user request). The starting-phase spinner
+stays — that is a connecting state, not a running one.

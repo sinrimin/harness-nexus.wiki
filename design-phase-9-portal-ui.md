@@ -258,3 +258,13 @@ Both waves shipped as designed, with these deviations worth knowing:
 - Tests: server 99 (workspace route suite + chat cwd/title suite), cli 67
   (enrichment + `listDirectories`), shared 69; smoke **380/380** including a
   `[9 W6]` section (real-daemon workspace listing + gates).
+
+## Post-ship update — rail status dots (#12, 2026-09-23, user-found)
+
+ZCode-style status marks on the session rail, replacing the fuzzy ones:
+RUNNING = a static green dot (`--ok`) + the working label, driven by the
+attached channel's live `busy` flag — the old dot was gated on the row
+being *viewed*, conflating view state with run state. OPENED = a blue
+dot (`--signal`, the system's live color) instead of the muted gray one.
+The channel tab strip mirrors the green dot for busy channels (the tab
+change itself is noted in the W11 doc). Rig-verified in both states.
