@@ -87,8 +87,13 @@ check/ring/dash glyph trio, not a status dot — already fully token-driven).
 ## Shell annotations (no structural variants)
 
 `app-shell.tsx` carries `data-region="sidebar|brand|nav|signed-in|header|main"`, and
-every nav item carries `data-nav-group="nav|fleet|mesh|asset|tokens|admin"`. Skins
-restyle and re-lay these regions in place (BAY's numbered bay spine = a CSS grid split
+every nav item carries `data-nav-group="nav|mesh|asset|access|admin"` (menu overhaul,
+2026-09-24: `fleet` and `tokens` are gone — mesh = the machine network plus the chats
+on it; assets = MCP/profiles/resources/skill-hub; access = credentials/providers/
+tokens). Group headings render in the default chrome as `data-nav-heading` divs
+interleaved between the flat anchor siblings (anchors MUST stay siblings — BAY's
+spine plates collapse on `a[x] ~ a[x]`; the 'nav' group, Home, is headingless).
+Skins restyle and re-lay these regions in place (BAY's numbered bay spine = a CSS grid split
 of the existing sidebar + CSS-counter numbering of the groups; nothing in the DOM
 restructures). The mesh visualization swaps through the topology registry (M3), sharing
 one data contract.
@@ -98,10 +103,12 @@ one data contract.
 `scripts/ui-snap.mjs` boots the server (memory driver) + web dev server, seeds honest
 data over the API, and captures **route × skin × mode × viewport** (desktop 1440×900,
 mobile 390×844 via CDP device emulation — headless Chrome clamps raw windows at 500px,
-so raw `--window-size=390` screenshots lie). `--update` refreshes the baseline
-(`docs/dev/ui-baselines/`, machine-local by gitignore policy); without it the rig
-compares with pixelmatch and fails on real drift. Run it before merging skin-visible
-changes.
+so raw `--window-size=390` screenshots lie). Every mobile capture on a shelled route
+also records a **drawer-open variant** (`<name>.drawer.png`) — the drawer mirrors the
+sidebar (grouped nav + account block) and is a designed surface. `--update` refreshes
+the baseline (`docs/dev/ui-baselines/`, machine-local by gitignore policy); without it
+the rig compares with pixelmatch and fails on real drift. Run it before merging
+skin-visible changes.
 
 ## Non-goals / future
 
