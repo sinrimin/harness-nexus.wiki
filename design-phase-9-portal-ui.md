@@ -301,3 +301,24 @@ channel's row shows the fold's FIRST USER PROMPT as an optimistic title
 while the vendor title is absent, and every TURN END pulls the listing
 once past the daemon TTL and re-renders. A late async rewrite surfaces
 on the next turn end or a manual refresh — good enough, no polling.
+
+## Post-ship update — the rail rebuilt from the comp's devices (#23, 2026-09-25)
+
+#12 and #13 settled the rail's *behavior* (dot semantics, collapsible folders,
+rejoin-on-click, live titles); its *dress* was still hand-rolled — a header printing a
+directory's basename with the path in a tooltip, one-line rows with a rounded hover
+block, literal type sizes. That reads as foreign in every skin, because it is the one
+band on screen no skin can reach; the comp has devices for it (`chat.html`):
+
+- **Folder header = a tray strip** (`bg-tray`): `LabelText` "工作目录" + a collapse
+  caret, then the directory itself as a copyable **Well** — the path is data the user
+  copies, not a tooltip.
+- **A session row = two lines** (`.sess`): title (active row: heavier ink on the tray)
+  over a mono meta line `relative time · short session id`; hairline separators between
+  rows; the status lamp top-aligned in the left gutter so a two-line row keeps one
+  sight-line; the rail's refresh control reads the small control token
+  (`--control-h-sm`).
+
+Structure, gating and behavior from #12/#13 are unchanged. The general rule this
+follows — bands and lists are composed from kit devices, never hand-rolled — is stated
+in [`design-skin-system.md`](design-skin-system.md) §Devices.

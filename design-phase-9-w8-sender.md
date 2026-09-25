@@ -53,8 +53,10 @@ honestly keeps W8 shippable with zero server/daemon changes:
    use the scrollHeight clamp pattern). Keeps `Enter` send /
    `Shift+Enter` newline, `autoComplete="off"`, `spellCheck={false}`
    (form-hygiene rules).
-3. **Circular icon send/stop toggle** — a `size-9` round icon button,
-   `rounded-full`. Idle+draft-empty → disabled (muted); idle+draft →
+3. **Icon send/stop toggle** — ~~a `size-9` round icon button, `rounded-full`~~
+   (superseded 2026-09-25: the height is `--control-h`, the shape the
+   skin's radius, and a phone takes `--touch` — see the post-ship note at
+   the end of this file). Idle+draft-empty → disabled (muted); idle+draft →
    `bg-primary text-primary-foreground` (the page's single PRIMARY action —
    NOT `--signal`, which stays reserved for the live-turn indicator per
    the Signal system); turn active → swaps to Stop
@@ -173,3 +175,20 @@ default; branch `fix/cc-acp-wrapper-thinking`). Remaining candidates:
 - **Deferred items unchanged** (attach, permission-mode chip, model
   selector, effort selector) — the table above still enumerates the wire
   arms each needs.
+
+## Post-ship note — the send control's shape and the toolbar's baseline (2026-09-25)
+
+The card and its two-row split stand; two of the target-shape numbers above do not. The
+send/stop control is **not** a `size-9` circle: its height is the density contract's
+`--control-h` (Signal 36 / BAY 30), its shape the skin's radius — a rounded square in both
+shipped skins, which is what the comps draw — and on a phone it takes `--touch` (40px) as
+the panel's primary action. The toolbar aligns `items-end`, so the config controls sit on
+the same baseline as the control beside them instead of floating above the card's edge.
+The config selects are `variant="bare"`: text/icon only, no fill and no border of their own
+in either theme — a skin's window rule is unlayered, so that exemption has to be a variant
+the skin can read.
+
+Contract in one line: `<Composer>` stays presentational; the send control is the panel's
+`bg-primary` action (never `--signal`, which is the live-turn indicator); every height the
+toolbar uses comes from a token, so all skins agree. Reasoning + measurements:
+`design-skin-system.md` §The control scale and §Devices.

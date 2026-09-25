@@ -229,3 +229,20 @@ the full enriched string. Unrelated-but-same-session rig note: that failure
 was the machine container missing `ca-certificates` (codex-acp is the only
 NATIVE adapter — system openssl + system CA store; Node adapters bundle their
 own CAs and stayed green, which is what made it look gateway-side).
+
+## Post-ship note — the toolbar's dressing and density (2026-09-25)
+
+The three config selects keep their data-driven behavior (render nothing when the category
+is absent) and their place at the toolbar's left. Their dressing is the shell's now:
+
+- trigger height `--control-h-sm` instead of a literal, so BAY's selects are 25px like the
+  rest of its controls, and `variant="bare"` — no fill, no border, no window of their own
+  in either theme (a skin's `[data-slot='select-trigger']` rule is unlayered, so the
+  opt-out has to be a variant it can read);
+- below `sm` width they are icon buttons (permission / model / effort) with the current
+  value read in the picker (check-marked) and the fingertip supplied by a `::after` hit
+  area — a 2.5rem box would put the toolbar back on two rows;
+- from `sm` up: icon + value + chevron.
+
+The toolbar itself is `items-end` (baseline with the send control) and wraps below `sm`.
+See `design-skin-system.md` §The control scale and §Devices.

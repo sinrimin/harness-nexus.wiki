@@ -3,10 +3,11 @@
 **Issue #23. Status (2026-09-25): Signal + BAY shipped. LEDGER and NIGHTWATCH are not
 built — the skeleton was proven flexible instead (P7's drill, see "Skeleton flexibility").**
 The exploration comps (three static-HTML theme directions + the full research) live
-locally on the dev box under `docs/dev/theme-designs/` (git-ignored by policy); this is
-the durable design. The phase record is local too (`docs/dev/ui-refactor/`); the code is
-the authority and `apps/web/src/skins/registry.test.tsx` holds the promises below as
-assertions.
+locally on the dev box under `docs/dev/theme-designs/` (git-ignored by policy) and are the
+**spec** for anything skin-visible: a conformance question is settled by the comp and by
+measurement, not by taste. The phase record is local too (`docs/dev/ui-refactor/`); the
+code is the authority and `apps/web/src/skins/registry.test.tsx` holds the promises below
+as assertions.
 
 ## What this is
 
@@ -16,11 +17,11 @@ later). A skin is **a token override sheet + a scoped style package + a manifest
 never restructures the app shell, and it can never alter a status value, only its
 rendering.
 
-Decisions (2026-09-23, amended after P7/P8):
+Decisions (2026-09-23, amended after P7/P8 and the shell round of 2026-09-25):
 
 | # | Decision |
 |---|---|
-| 1 | Architecture = token contract + scoped skin packages + topology-renderer registry. **Layout skeleton never changes.** Fidelity is reached through two controlled extension points: (a) `data-*` annotations and the base's empty `Region` slots, (b) the topology registry. ~~manifest-declared widgets~~ — the `widgets` field was **deleted** in P7: the regions the skins-of-record want (`marginalia`, `watchbar`, `baystrip`) are base slots that render nothing while empty, so a skin never needs a manifest field to own DOM. |
+| 1 | Architecture = token contract + scoped skin packages + topology-renderer registry. **Layout skeleton never changes.** Fidelity is reached through two controlled extension points: (a) `data-*` annotations and the base's empty `Region` slots, (b) the topology registry. ~~manifest-declared widgets~~ — the `widgets` field was **deleted** in P7: the regions the skins-of-record want (`marginalia`, `watchbar`, and the mobile strip region — `baystrip` then, `navstrip` now) are base slots that render nothing while empty, so a skin never needs a manifest field to own DOM. |
 | 2 | Ship order: BAY shipped (P7). NIGHTWATCH / LEDGER deferred — but the skeleton they need was proven by a placeholder skin that ran a real browser walk (P7 §Skeleton flexibility), not by a document. |
 | 3 | Topology style is locked to the skin (constellation / engraved plate / radar); not a standalone user option. All three keys are real renderers. |
 | 4 | Skin preference = `localStorage['hnx.skin']` (same family as `hnx.lang`). No server-side user field. |
@@ -67,33 +68,92 @@ reads, which is how `widgets` was caught.
 
 Frozen: every variable in `apps/web/src/index.css` (surfaces, text, borders, `--signal`,
 `--ok/--warn/--danger`, `--brand-*`, `--sidebar-*`, `--radius`, …). Components reference
-**names only**; skins override **values only**. Additions since M1:
+**names only**; skins override **values only**. The set that carries the skin system:
 
 | Token | Role |
 |---|---|
 | `--scrim` | overlay base color (alpha at use site: `bg-scrim/50` replaced the last hardcoded `bg-black/50` in shadcn primitives) |
-| `--surface-inverted` / `-ink` / `-dim` | the "well": a surface darker than the page for terminal/code/diff readouts |
-| `--app-font-sans` / `--app-font-mono` / `--app-font-display` / `--app-font-label` | runtime font hooks — the `@theme inline` layer maps `--font-*` onto them, so a skin swaps families by overriding a variable |
-| `--panel-pad(-wide)`, `--panel-head-h`, `--table-head-h`, `--row-h`, `--control-h(-sm/-lg)`, `--gap(-tight)`, `--touch`, `--tray` | density contract: panel chrome, table headers, rows and every control's height (P7 added the control/table/tray set so BAY's machined controls did not need per-component px) |
-
-The control scale is only real if **every** control reads it: `ui/button` did from P7, while `ui/input` (`h-9`) and `ui/select` (`h-9`/`h-8`) kept literals until #23 — so BAY's inputs stood a tier taller than its buttons (36 vs 30px) and its densest toolbar (the chat Sender) was 7px too tall. They read `--control-h`/`-sm` now. Two related rules from the same round:
-
-- **A pinned table column is an overlay, so a tap target inside a row must not be a bigger BOX.** `(pointer: coarse)` used to raise the row menu and a Well's copy affordance with `min-width/min-height: 2.5rem`; inside a Well that inflated the well (242×50) and its row (33 → 51px) and pushed the copy icon under the pinned column. The extra area is an overlay hit area (`::after`), the visuals stay at their designed size.
-- **A phone Sender trades values for icons, not for labels.** Below `sm` the chat Sender's three config controls are icon buttons (permission / model / effort) and the picker is where the value is read, check included; from `sm` up they show the value and a chevron. Labelling each control was tried and rejected in review — it made an already-tight strip taller. The fingertip comes from the same overlay hit area as the table rules above.
-- **A Well hugs its value.** In a flex container an inline-flex well stretches (a black bar across every card in BAY); `self-start` at the call site / a block parent restores the comps' behaviour. Table cells use the chip scale for protocol values — the comps' `wchip wide` carries whole session ids — while `well` belongs to kv rows and labelled fields.
-- **When the base must opt OUT of a skin, the opt-out is a variant.** Skin rules are unlayered, so no Tailwind utility can out-vote one: the chat Sender's config selects carried `border-none bg-transparent shadow-none` and BAY still painted them as inverted LCD windows. `SelectTrigger variant="bare"` (`data-variant="bare"`) is the socket — the skin scopes its window rule with `:not([data-variant='bare'])`, and any future bare select gets the exemption by asking for it. Reported as "无论主题，都只显示文字或图标，不要底色和边框了".
-- **A skin that moves something must know which property the base moves it with.** Tailwind v4 compiles `translate-x-*` into the standalone `translate:` property, which does NOT overwrite `transform:`. BAY's switch thumb was placed with `transform: translateX(22px)` while the base animated `translate: calc(100% - 2px)` — the ON knob landed at the SUM (34px) of a 38px track and poked out of the switch. The comp positions `.sw i` with `left`; the skin now does the same and resets `translate: none`. Same family as the unlayered-rule lesson: the bottom layer owns the mechanism, and a skin has to read it.
-- **A shadow is only a plate if it is a different tone.** BAY's figure shadow started as the aluminium `--bezel` (#c3cad4) — but the figures sit inside inverted wells, whose ink is already light (#c8d4e0): 20 lightness units apart is not depth, it is the same word printed twice ("两个同色字重叠在一起看着有点眼花"). It is `--surface-inverted-dim` now — the dim ink *of that same window*.
-- **A token fixes WHO decides a size, not WHETHER it fits.** Replacing a row's `h-8` with `--control-h-sm` made BAY's rows right and left Signal's flush against the cell rules: Signal's small control is 32px and its row is 30px. The constraint belongs in the token — `--row-ctl-h: min(var(--control-h-sm), calc(var(--row-h) - 4px))`, "the skin's small control, never taller than the row holding it" (Signal 26, BAY 25).
-- Row-level controls read `--row-ctl-h` (see above).
-- **A piloted bay never moves its address.** The live bay's lamp sits in the module's top corner (`absolute`), not in the number's row: a lamp beside the address pushed the address sideways on the one bay the eye is on (reported from a desktop). Same rule as the hit areas — the marker may not re-lay-out the thing it marks.
-- **A topbar action shrinks to its icon on a phone** (`shell/page-action.tsx`): the bar is 48px and already holds the drawer button, the identity and three toggles. Icon + label from `sm` up, the icon alone below with the name in `aria-label`/`title`. It is one component because "uniform" has to be a property of the code: two pages had grown their own `hidden sm:inline` span and six had not.
-- **The Sender's toolbar sits on its baseline, not on its centre.** `items-end`: the config words line up with the Send control they sit beside. Centring them against a taller button floated them a few pixels above the card's edge ("下拉菜单离下边距特别远"), and the row's height came from a 36px circle that was never in the comp — the control height is `--control-h`, the shape a rounded square (the skin's radius), and on a phone the fingertip stays `--touch`.
+| `--surface-inverted` / `-ink` / `-dim` | the "well": a surface darker than the page for terminal/code/diff readouts. `-dim` is that window's **secondary ink** — and, by consequence, the only correct tone for depth *inside* a well (§Material) |
+| `--tray` / `--tray-ink` | the neutral step between card and muted (table headers, list feet, row hover, group strips). `--tray-ink` exists because a skin that rebinds ink **inside** a well cannot reach the chip that sits on the tray |
+| `--app-font-sans` / `-mono` / `-display` / `-label` | runtime font hooks — the `@theme inline` layer maps `--font-*` onto them, so a skin swaps families by overriding a variable |
+| `--spine-w`, `--bay-h` | the rack: the spine column's width and the floor height of one bay (§Addresses) |
+| `--panel-pad(-wide)`, `--panel-head-h`, `--table-head-h`, `--row-h`, `--control-h(-sm/-lg)`, `--row-ctl-h`, `--gap(-tight)`, `--touch` | density contract: panel chrome, table headers, rows, and every control's height (§The control scale) |
 | `--radius-panel` / `--radius-well`, `--shadow-panel`, `--press-shift` / `--shadow-press` | material contract. `--press-shift`/`--shadow-press` are **read** by `[data-slot='button']:active`; Signal sets them to zero (no displacement), BAY to 2px (a key that goes down) |
 | `--lamp-ok/warn/fail/off`, `--state-ok/warn/fail-ink` | status device colours: the lamp body (tones) and the *ink* the state word is printed in |
 | `--marginalia-w` | the folio column's width (the slot is the base's; the width is the skin's) |
 | `--label-size(-sm)`, `--data-size(-sm)`, `--readout-size*` | type scale for the three roles (`.role-label`, `.role-data`, `.role-readout`) |
 | `--motion-seat` (180ms) / `--motion-breath` (2.4s) | the two sanctioned motions: a panel seating, a lamp breathing (both zeroed by the global reduced-motion block) |
+
+### The control scale
+
+Heights are a closed set, and **the scale is only real if every control reads it**:
+`ui/button` did from P7, while `ui/input` (`h-9`) and `ui/select` (`h-9`/`h-8`) kept
+literals until #23 — which is how BAY's inputs came out a tier taller than its own buttons
+(36 vs 30px) and its densest toolbar (the chat Sender) 7px too tall. A literal is
+invisible to a skin; a token is the skin's only handle on density.
+
+- **A token fixes WHO decides a size, not WHETHER it fits.** Replacing a row's `h-8` with
+  `--control-h-sm` made BAY's rows right and left Signal's flush against the cell rules:
+  Signal's small control is 32px and its row is 30px. The constraint therefore belongs in
+  the token — `--row-ctl-h: min(var(--control-h-sm), calc(var(--row-h) - 4px))`, "the
+  skin's small control, never taller than the row that holds it" (Signal 26, BAY 25 — the
+  cap never bites there, because BAY's own small control is smaller). Every row-level
+  control reads it: the list pages' row menus and the MCP connect/disconnect buttons.
+- **The fingertip is `--touch` (40px)**, and it arrives as an AREA, not as a bigger box.
+  A control inside a table row or a Well is behind a pinned/opaque overlay, so expanding
+  `min-width/min-height` under `(pointer: coarse)` inflated the well (242×50), its row
+  (33 → 51px) and pushed the affordance under the pinned column. The extra area is an
+  `::after` overlay (`inset: 50%` + `min-*: 2.5rem` + `translate(-50%,-50%)`); the visuals
+  stay at their designed size. Where a control IS the phone's primary action (the Sender's
+  send/stop) the token is taken directly instead.
+
+### Material
+
+- **A Well hugs its value.** In a flex container an inline-flex well stretches (a black bar
+  across a card in BAY); `self-start` at the call site or a block parent restores the
+  comps' behaviour. Table cells use the chip scale for protocol values — the comps'
+  `wchip wide` carries whole session ids — while `well` belongs to kv rows and labelled
+  fields.
+- **A shadow is only a plate if it is a different tone.** BAY's figure shadow started as
+  the aluminium `--bezel` (#c3cad4) — but the figures sit inside inverted wells, whose ink
+  is already light (#c8d4e0): 20 lightness units apart is not depth, it is the same word
+  printed twice. It is `--surface-inverted-dim` now (#7b8899 against ink 200,212,224) — the
+  ASK is a shadow, so the property is tone, and the tone has to come from the window the
+  thing sits in.
+
+## Hook vocabulary — the only things a skin may depend on
+
+A device a skin cannot see does not exist. Every kit device therefore carries a stable
+socket, and the sockets are the frozen half of the contract (components own them; skins
+read them):
+
+| Hook | Carried by | Meaning |
+|---|---|---|
+| `data-skin` | `<html>` | the skin anchor; every skin rule is scoped by it |
+| `data-region` | shell | `chrome`, `spine`, `brand`, `nav`, `plate`, `header`, `main`, `signed-in`, `navstrip`, `marginalia`, `watchbar` — empty slots cost 0. The composer's controls are a `data-slot` device (`composer-tools`), not a region: the region list is exactly what the shell renders |
+| `data-nav-group` / `data-nav-heading` | nav items + plate headings | which address an item belongs to (spine bays, plate headings, strip items) |
+| `data-bay-number` | spine + strip items | the bay's number, **rendered from data** — CSS `content:` injection is forbidden |
+| `data-surface` | kit | `panel`, `table`, `tray`, `well`, `readout`, `mesh` — the material class of a block |
+| `data-slot` | kit + shadcn primitives | the device: `panel-header`/`panel-title`/`panel-body`, `table-*`, `lamp`/`lamp-body`/`lamp-word`, `switch`/`switch-thumb`, `select-trigger`/`select-value`/`select-chevron`, `composer-tools`, `page-actions`, `chip`, `meter`/`meter-fill`, `copy`, … |
+| `data-state` | status devices + controls | the status truth (18 states) and control state (`checked`, …) — styling never rewrites it |
+| `data-tone` | kit | the accent intent, typed per device (`chip`: `default`/`muted`/`live`; `panel`: `default`/`live`; `note`: the status family). A skin that withdraws the accent (LEDGER) maps `live` onto ink — the hook stays, the colour changes |
+| `data-variant` | kit | a material variant **the base intends** (`Button`: `ghost`/`link`/`outline`; `SelectTrigger`: `bare`) — the skin hands back |
+| `data-density` | tables | `default` / `compact` |
+| `data-live` | shell | the single live thing (a running session, the current bay) — a skin may spend the accent on it |
+
+- **When the base must opt out of a skin, the opt-out is a variant.** Skin rules are
+  unlayered, so no Tailwind utility can out-vote one: the chat Sender's config selects
+  carried `border-none bg-transparent shadow-none` and BAY still painted them as inverted
+  LCD windows. `SelectTrigger variant="bare"` (`data-variant="bare"`) is the socket — the
+  skin scopes its window rule with `:not([data-variant='bare'])`, and any future bare
+  select gets the exemption by asking for it.
+- **A skin that moves something must know which property the base moves it with.** Tailwind
+  v4 compiles `translate-x-*` into the standalone `translate:` property, which does NOT
+  overwrite `transform:`. BAY's switch thumb was placed with `transform: translateX(22px)`
+  while the base animated `translate: calc(100% - 2px)` — the ON knob landed at the SUM
+  (34px) of a 38px track and poked out of the switch. The comp positions `.sw i` with
+  `left`; the skin does the same and resets `translate: none`. Same family as the
+  unlayered-rule lesson: the layer that owns the mechanism is the layer that defines it.
 
 ## Status truth is data, never style
 
@@ -120,50 +180,74 @@ knows whether a word can be printed where the mark sits. The word strings live i
 `SIGNAL_FILL_CLASS` remains the SVG equivalent (the mesh topology fills nodes from the
 same map).
 
-## Shell annotations (no structural variants)
+## Addresses & navigation (the rack, the strip, the action)
 
-`data-region` slots rendered by `app-shell.tsx` and friends: `chrome`, `spine`, `brand`,
-`nav`, `plate`, `header`, `watchbar`, `main`, `marginalia`. Nav items carry
-`data-nav-group="nav|mesh|asset|access|admin"` (menu overhaul 2026-09-24: `fleet` and
-`tokens` are gone — mesh = the machine network plus the chats on it; assets =
-MCP/profiles/resources/skill-hub; access = credentials/providers/tokens), and the spine
-renders each group's `number` (`01`…`05`) + label from the nav manifest — **data, never
-CSS `content:`**.
+**A nav group is an address engraved on a rack, not prose.** `nav.ts` carries `number`
+(`01`…`05`) + `label` (`NAV MESH ASSET ACCESS ADMIN`) for every group; the label is
+English and uppercase in **both locales** — translating it is how one section ends up with
+two names. The manifest keeps `label` (the engraving, constant) beside `labelKey` (the
+section as a LINK in the page trail, translated) — the same split as wire values that stay
+English. One source (`nav.ts`) feeds every surface that names a section — spine bays, the
+plate heading, the strip's number prefix — so they cannot disagree; `01-skeleton.md §6`
+drew the group strip as `NAV MESH ASSET ACCES ADMIN` from the start.
 
-A bay's name is **English and uppercase in both locales** (`NAV MESH ASSET ACCESS
-ADMIN`): it is an address engraved on a rack, not prose, and translating it is how one
-section ends up with two names. The manifest carries `label` (the engraving, constant)
-beside `labelKey` (the section as a LINK in the page trail, translated) — the same split
-as the wire values that stay English in both locales. 01-skeleton.md §6 had drawn the
-phone strip as `NAV MESH ASSET ACCES ADMIN` all along; the skeleton shipped with the
-translated names instead, which is what a phone reported.
+**The spine runs a 30px column with its name down** (`--spine-w`,
+`writing-mode: vertical-rl` on `.role-label-vertical`): the comp's 72px was mostly air
+once the name turned sideways. Bays keep a `--bay-h` (72px) floor so the rack still reads
+as units; the active bay carries a 3px accent edge.
 
-The spine is **30px wide with its name running down** (`--spine-w`, `writing-mode:
-vertical-rl` on `.role-label-vertical`; the comp's 72px was mostly air once the name
-turned sideways) — reported from a phone as "PC 模式不需要占那么大空间，竖着展示文字，
-宽度压缩到 30px". Bays keep a `--bay-h` floor so the rack still reads as units.
+**A piloted bay never moves its address.** The live bay's lamp sits in the module's top
+corner (`absolute`), not in the number's row: a lamp beside the address pushed the address
+sideways on the one bay the eye is on. Same rule as the hit areas — a marker may not
+re-lay-out the thing it marks.
 
-`baystrip` (the mobile strip of five BAYS) became **`navstrip`** (2026-09-25): a bay-only
-strip landed every tap on a section's FIRST page, so switching between interior pages was
-a drawer trip ("切换非常麻烦") — and a caret menu next to the title was rejected in review
-as a second copy of the drawer button. The strip keeps its dress (numbered, hairline
-separated, the current item underlined in the accent, non-wrapping horizontal scroll,
-its own scrollbar hidden) and carries **every destination** now, section address first:
-`03 技能 │ 03 子代理`. It scrolls the current item into view, and on a coarse pointer each
-item is 2.5rem tall. The drawer stays (full nav + account).
+**`navstrip` — the phone's jump bar (`<900px`).** Every **destination**, not one entry per
+section: a section-only strip lands every tap on that section's first page, so switching
+between interior pages is a drawer trip — and a caret menu beside the page title is not
+the answer, it duplicates the drawer button without adding destinations. The strip keeps
+the bay strip's dress (each item led by its bay number, hairline separated, the current
+item underlined 2px in the accent, one horizontal scroller with its own scrollbar hidden,
+the current item scrolled into view on arrival, `2.5rem` minimum height under
+`(pointer: coarse)`) and reads `03 技能 │ 03 子代理` for two pages of the same section. The
+drawer stays: it is the only surface that also carries the account block.
 
-`marginalia` is a base slot **outside** the content frame: empty it is `display: none`
-and costs nothing; a page fills it with `<PageSlot slot="margin">`. That is how LEDGER's
-folio column arrives without touching the skeleton.
+**A topbar action shrinks to its icon on a phone** (`shell/page-action.tsx`): the bar is
+48px tall and already holds the drawer button, the identity and three toggles. Icon + label
+from `sm` up, the icon alone below with the name in `aria-label`/`title`. It is one
+component because "uniform" has to be a property of the code, not a habit — two pages had
+grown their own `hidden sm:inline` span and six had not.
 
-Skins restyle and re-lay these regions in place; nothing in the DOM restructures. The
-mesh visualization swaps through the topology registry, sharing one data contract.
+`marginalia` is a base slot **outside** the content frame: empty it is `display: none` and
+costs nothing; a page fills it with `<PageSlot slot="margin">`. That is how LEDGER's folio
+column arrives without touching the skeleton.
 
-## Hand-rolled chrome is where a page stops looking designed
+## Devices: bands, rows and lists are composed, never hand-rolled
 
-A page's bands and lists are devices (panel nameplates, tray strips, wells, lamps, the label/data roles) — and a band built out of raw `div`s with literal type sizes reads as foreign no matter which skin is on ("会话列表的样式感觉游离于设计之外，两个主题都是"). The chat session rail was exactly that: a group header that printed a directory's basename and kept the path in a `title`, and one-line rows where the comp has `.sgroup-h` (tray strip + label + the directory as a Well) and `.sess` (lamp + title + mono meta `when · short-id`, hairline rows). Rebuilt on the comp's devices, both skins read as the same product.
+A page's bands and lists are devices — panel nameplates, tray strips, wells, lamps, the
+label/data roles — and a band built out of raw `div`s with literal type sizes reads as
+foreign no matter which skin is on, because it is the one element on screen that no skin
+can reach. Two worked examples from the shell round (2026-09-25):
 
-## The two hard rules
+- **The chat session rail** was hand-rolled: a group header printing a directory's
+  basename with the path in a `title`, and one-line rows with a rounded hover block. The
+  comp has `.sgroup-h` (tray strip + `LabelText` + the directory as a **Well**, copyable)
+  and `.sess` (lamp + title over a mono meta line `when · short-id`, hairline separators,
+  active row on the tray with heavier ink). Rebuilt on the comp's devices, both skins read
+  as the same product (measured: tray 233,236,241 = the comp's `#e9ecf1`).
+- **The Sender's toolbar sits on its baseline, not on its centre.** `items-end`: the config
+  words line up with the Send control beside them; centring them against a taller button
+  floats them above the card's edge. The row's height comes from the control scale
+  (`--control-h`, not a one-off 36px circle), the shape from the skin's radius (a rounded
+  square, not a circle the comps never had), and on a phone the primary action takes
+  `--touch` while the config controls trade their values for icons: the value is read in
+  the picker, which is also where it is set, so the strip never spends horizontal room on
+  a word that is one tap away — icon alone at phone width, icon + value from `sm` up.
+
+**BAY's switch is a device too** (`data-slot="switch"` + `switch-thumb`): a rectangular
+slot with a machined knob and a green pilot lamp on the left when it is on (the comp's
+`.sw`). Shape is the skin's business — which is why the slot exists at all.
+
+## Skin CSS rules (the two hard rules, plus what a skin must read)
 
 A skin may not:
 
@@ -173,7 +257,10 @@ A skin may not:
    surgery.
 
 Both are asserted by the registry test over every `skins/*/skin.css` (comments stripped),
-so a new skin cannot break them by accident.
+so a new skin cannot break them by accident. Beyond them, the two positive rules: a skin
+**reads the property the base moves with** (§Hook vocabulary) and a skin that needs a
+structural difference means the base is missing a hook — add the hook, do not reach over
+it.
 
 ## Topology registry
 
@@ -211,6 +298,10 @@ forever, so `networkidle` never fires). Single-mode skins are not mirrored in th
 the capture reads the resolved mode off the document and skips the duplicate shot
 (measured before P8: 22 of 88 baselines were byte-identical pairs).
 
+Companion instruments: `scripts/test-touch-targets.mjs` (a CDP `hasTouch` probe for the
+coarse-pointer rules — `set device` in agent-browser does not make `(pointer: coarse)`
+true, so the rig has to emulate touch itself).
+
 ## Non-goals / future
 
 - No layout-variant mechanism, no per-skin component code.
@@ -221,3 +312,8 @@ the capture reads the resolved mode off the document and skips the duplicate sho
 - Font subsetting is per-package (`latin-*.css` from Fontsource); the CJK chain in
   `--font-sans` stays system fonts, and extended-Latin characters beyond the shipped
   subset fall back to the system stack.
+- Sections carry two names **on purpose**: the breadcrumb's crumb is the translated
+  `labelKey` (`资产 / 技能`) because it sits in a sentence-like page trail, while the spine,
+  the plate heading and the strip's number use the engraved `label`. Where both are on
+  screen at once, each reads as what it is — a reference in the reader's language, next to
+  an address that never moves.
