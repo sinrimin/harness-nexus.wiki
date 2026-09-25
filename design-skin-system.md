@@ -9,6 +9,10 @@ measurement, not by taste. The phase record is local too (`docs/dev/ui-refactor/
 code is the authority and `apps/web/src/skins/registry.test.tsx` holds the promises below
 as assertions.
 
+> The rules a skin rides *under* — the shell skeleton, the content language, the
+> interaction language — are in [`design-ui-system.md`](design-ui-system.md). This page is
+> the second axis on top of them: what a skin may change, and what it may never touch.
+
 ## What this is
 
 A multi-skin architecture for the web console: the shipped **Signal** system stays the
