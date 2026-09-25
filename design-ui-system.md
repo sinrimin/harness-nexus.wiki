@@ -116,7 +116,91 @@ something is wrong.
   every destination in the rack's dress (`design-skin-system.md` §Addresses). Mobile tables
   scroll inside their panel and keep every column.
 
-## 4. Type roles
+### How a page plugs into the shell
+
+- **A destination is declared once**, in `apps/web/src/nav.ts` (`ROUTES`): `id`, `path`,
+  `group` (which bay it lives in), `titleKey`, plus any of `navLabelKey`, `nav: { icon, end }`,
+  `admin`, `parent` (the breadcrumb ancestor), `layout: 'panes'`, `resourceKind`. The router,
+  the breadcrumb, the spine, the plate and its counts, the phone's `navstrip` and the drawer
+  all read that one table — do not keep a second list.
+- **Identity and actions go into the chrome**, not into the page: `usePageTitle(text)` and
+  `<PageSlot slot="actions">`. The action is a `PageAction` (icon + label from `sm` up, the
+  icon alone below, the name in `aria-label`/`title`). `<PageSlot slot="margin">` fills the
+  folio column, which sits *outside* the content frame — filling it never re-lays-out the page.
+- **The shell owns scrolling.** A page that needs its own scrolling panes (the chat session)
+  declares `layout: 'panes'` in its route and takes that over; everything else is a column of
+  panels inside the frame.
+- **The frame is full width**; `max-w` wraps only actual prose (68ch). The frame's padding is
+  the shell's business, not the page's.
+- **New strings** go into `src/i18n/strings/*.ts` (an `en` object with `const zh: typeof en`
+  beside it, so a missing key is a compile error), and a new route is added to the route list
+  in `scripts/ui-snap.mjs` so the snapshot rig covers it.
+
+## 4. Page recipes
+
+Five archetypes cover the console, and each is a composition of the devices above — not a new
+design. The comps show them at full fidelity; these are the rules a new page has to satisfy.
+
+### List page — the seven (`Machines`, `Credentials`, `LLM providers`, `Tokens`, `MCP`, `Profiles`, `Users`)
+
+- Identity and the create action live in the chrome; the panel is the page's body.
+- The panel's nameplate carries its NAME on the left and **facts** on the right (counts,
+  refresh semantics, a legend) — never a repeat of the page title.
+- `FilterBar` sits under the nameplate (search / enum filters / sort) and **every one of those
+  is in the URL**, so a filtered list is linkable and survives a refresh.
+- `DataTable` under it: an uppercase label header on the tray, and **every cell a device** —
+  a `Well` for protocol values (the chip scale inside cells), `Chip` for interactions, `Badge`
+  for enums, `Lamp` for status, `Switch` for toggles. "No value" is `—` in hint ink, never a
+  blank cell.
+- Row actions live in a `⋯` `DropdownMenu` (row controls read `--row-ctl-h`); a delete opens a
+  `ConfirmDialog` that names the object in a `Well` and states the consequence.
+- Loading, empty and error are **rows** (`TableStateRow`), never inline `colSpan` text. An empty
+  table is an `EmptyState` (a fact + a hint + a CTA); a filtered-empty list says so and offers
+  "clear filters" instead of a CTA.
+- Drilling in is an expandable row (MCP tools) or a secondary page (machine detail) — never a
+  second row stuffed into the table.
+- On a phone the last column is pinned right (`sticky` + a hairline edge), so the row menu is
+  reachable without scrolling the table sideways first.
+
+### Resource-kind page — the five (`Skills`, `Sub-agents`, `Rules`, `Commands`, `Hooks`)
+
+- One page per kind: each kind has its own columns and its own editor, and a shared generic
+  cell is exactly how this area loses its design.
+- Protocol values in cells are Wells (a rule's path, a command's trigger word), enums are
+  badges (a hook's events), and a hook's body is a **structured** editor (event → matcher →
+  command rows) rather than a JSON textarea.
+- Skills carries a second tab in the same route (`?tab=hub`, deep-linkable) holding the skill
+  hub; trust badges stay neutral — colour in this product is not a rating.
+
+### Detail page (machine detail)
+
+- Identity (name, host, status, version) lives in the **panel header**, not the page header;
+  the page title stays the machine's name in the chrome.
+- Tabs are the panel's own bottom edge, not a page-level tab strip.
+- Read-only values are `Well`s, editable ones `Field`s, and an action that changes the machine
+  says what it will do next to itself ("apply config = the credential goes to that machine in
+  the clear").
+
+### Chat page
+
+- The rail (288px) groups sessions by working directory: the directory is a copyable `Well`,
+  and a row is two lines (title over a mono `when · short-id`), the active row on the tray.
+  It is desktop-only; on a phone it becomes a drawer beside the stream.
+- The stream is a fixed block grammar: user → thinking → assistant → tool card → turn tail →
+  note → block cards (permission, question), and the tool cards collapse but always keep their
+  head.
+- The composer is a panel on the bottom of the column (plan, queue, input, controls). The send
+  control is the panel's `bg-primary` action — never `--signal`; the config selects are `bare`;
+  the toolbar sits on its baseline.
+
+### Overview
+
+- The topology degrades honestly: real states only, no liveness colour without data, and it
+  still has to read with one upstream and one machine.
+- Figures are `Readout`s (fraction + qualifier) and are clickable through to the page they
+  count.
+
+## 5. Type roles
 
 | Role | Use | Family | Size / weight | Case |
 |---|---|---|---|---|
@@ -132,7 +216,7 @@ something is wrong.
 Uppercase appears in the label role only; negative tracking in headings only; mono +
 `tabular-nums` is the default for every number and protocol string.
 
-## 5. Interaction language
+## 6. Interaction language
 
 **Four state surfaces**, each designed (loading, empty, filtered-empty, error), plus a
 degraded variant when a dependency is offline (`note.warn` + the dependent actions
@@ -189,7 +273,7 @@ dialogs are full-width and top-aligned so the keyboard cannot throw them off; la
 (so a filtered list is linkable); tabs and open channels too. Drawers and dialogs
 deliberately do not.
 
-## 6. Contract and enforcement
+## 7. Contract and enforcement
 
 - **Tokens, not literals** (`apps/web/src/index.css`): density (`--control-h*`,
   `--row-h`, `--row-ctl-h`, `--touch`, `--panel-*`), material (`--tray`, `--well*`,
@@ -213,12 +297,13 @@ deliberately do not.
   `--update`) before merging anything skin-visible; `scripts/test-touch-targets.mjs` for
   the coarse-pointer rules; agent-browser for end-to-end walks of real UI paths.
 
-## 7. Not covered here
+## 8. Not covered here
 
 - The skin axis itself — tokens per skin, the status device, the topology registry, the
   snapshot rig: [`design-skin-system.md`](design-skin-system.md).
-- The page archetypes (list / resource-kind / detail / chat / overview) and the module
-  surfaces that fill them: the feature guides (`chat.md`, `machines-and-daemon.md`,
-  `mcp-management.md`, …) and the machine-local `01-skeleton.md §7`.
+- The per-module surfaces inside those archetypes (what the machine page's inventory tab
+  shows, what a deploy job row carries): the feature guides (`chat.md`,
+  `machines-and-daemon.md`, `mcp-management.md`, …) own the behavior, and the machine-local
+  `01-skeleton.md §7` holds the long-form comps inventory.
 - Verified but not measurable on this box: touch feel on a real device, and a pixel-level
   side-by-side against the comps.
