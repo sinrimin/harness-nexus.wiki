@@ -1,40 +1,45 @@
 # Skin system — design
 
-**Issue #23. Status: M1 (infrastructure) shipped; BAY (M2) and NIGHTWATCH (M3) follow.**
+**Issue #23. Status (2026-09-25): Signal + BAY shipped. LEDGER and NIGHTWATCH are not
+built — the skeleton was proven flexible instead (P7's drill, see "Skeleton flexibility").**
 The exploration comps (three static-HTML theme directions + the full research) live
 locally on the dev box under `docs/dev/theme-designs/` (git-ignored by policy); this is
-the durable design.
+the durable design. The phase record is local too (`docs/dev/ui-refactor/`); the code is
+the authority and `apps/web/src/skins/registry.test.tsx` holds the promises below as
+assertions.
 
 ## What this is
 
 A multi-skin architecture for the web console: the shipped **Signal** system stays the
-default and gains the ability to host additional skins (BAY, NIGHTWATCH, later LEDGER).
-A skin is **a token override sheet + a scoped style package + a manifest** — it never
-restructures the app shell, and it can never alter a status value, only its rendering.
+default and gains the ability to host additional skins (BAY shipped, LEDGER / NIGHTWATCH
+later). A skin is **a token override sheet + a scoped style package + a manifest** — it
+never restructures the app shell, and it can never alter a status value, only its
+rendering.
 
-Decisions (2026-09-23):
+Decisions (2026-09-23, amended after P7/P8):
 
 | # | Decision |
 |---|---|
-| 1 | Architecture = token contract + scoped skin packages + topology-renderer registry. **Layout skeleton never changes.** Fidelity is reached through three controlled extension points: (a) `data-*` annotations, (b) the topology registry, (c) manifest-declared widgets (the only new DOM allowed; current candidates: `watchbar`, `marginalia`). |
-| 2 | Ship order: BAY (M2) → NIGHTWATCH (M3); LEDGER deferred (M4 or descope — its marginalia column is the one element that cannot be realized losslessly without a widget). |
-| 3 | Topology style is locked to the skin (constellation / engraved plate / radar); not a standalone user option. |
+| 1 | Architecture = token contract + scoped skin packages + topology-renderer registry. **Layout skeleton never changes.** Fidelity is reached through two controlled extension points: (a) `data-*` annotations and the base's empty `Region` slots, (b) the topology registry. ~~manifest-declared widgets~~ — the `widgets` field was **deleted** in P7: the regions the skins-of-record want (`marginalia`, `watchbar`, `baystrip`) are base slots that render nothing while empty, so a skin never needs a manifest field to own DOM. |
+| 2 | Ship order: BAY shipped (P7). NIGHTWATCH / LEDGER deferred — but the skeleton they need was proven by a placeholder skin that ran a real browser walk (P7 §Skeleton flexibility), not by a document. |
+| 3 | Topology style is locked to the skin (constellation / engraved plate / radar); not a standalone user option. All three keys are real renderers. |
 | 4 | Skin preference = `localStorage['hnx.skin']` (same family as `hnx.lang`). No server-side user field. |
 | 5 | Visual snapshot rig (`scripts/ui-snap.mjs`) ships as a local/manual tool; CI adoption deferred. |
-| 6 | The hexagonal brand mark's **shape is frozen**; `--brand-bright/mid/deep` are per-skin overrides (proposed: bay steel-blue deepened, ledger monochrome ink, nightwatch bone + amber facet). Wordmark + auth-page banner material follow the skin. |
+| 6 | The hexagonal brand mark's **shape is frozen**; `--brand-bright/mid/deep` are per-skin overrides. Wordmark + auth-page banner material follow the skin. |
 
 ## The two axes
 
-- **Mode axis** (light/dark) — unchanged: `next-themes`, class on `<html>`, storage key
-  `theme`, `system` default.
-- **Skin axis** (new) — `<html data-skin="signal|bay|…">`, set pre-paint by an inline
-  script in `apps/web/index.html` (also fixes the pre-existing theme-flash window for
-  the skin axis), persisted as `hnx.skin`, driven by `SkinProvider`
+- **Mode axis** (light/dark) — `next-themes`, class on `<html>`, storage key `theme`,
+  `system` default.
+- **Skin axis** — `<html data-skin="signal|bay|…">`, set pre-paint by an inline script in
+  `apps/web/index.html` (which also closes the pre-existing theme-flash window),
+  persisted as `hnx.skin`, driven by `SkinProvider`
   (`src/components/skin-provider.tsx`) + `src/skins/registry.ts`.
 
-A skin's manifest declares `modes: ['light']` etc. A **single-mode skin locks the theme
-toggle** (`ThemeToggle` disables with an explanatory title) and switching onto it forces
-the mode it ships.
+A manifest declares `modes: ['light']` etc. A **single-mode skin locks the theme toggle**
+(`ThemeToggle` disables with an explanatory title) and switching onto it forces the mode
+it ships. The rig does not mirror this: it asks the document which mode it resolved to
+and skips the shot when the skin locked the other one (§Snapshot rig).
 
 ## Manifest (the contract every skin declares)
 
@@ -45,75 +50,134 @@ interface SkinManifest {
   modes: SkinMode[];             // locks the light/dark toggle when length 1
   statusStyle: 'dot' | 'led' | 'lamp' | 'word';
   topology: 'constellation' | 'plate' | 'radar';
-  widgets?: ('watchbar' | 'marginalia')[];  // the only new DOM a skin may add
   load: () => Promise<unknown>;  // runtime-injects tokens.css / skin.css / fonts
 }
 ```
 
-`signal` is the zero-package baseline (load is a no-op); every other skin is pure
-addition under `apps/web/src/skins/<id>/` (`manifest.ts`, `tokens.css`, `skin.css`,
+`signal` is the zero-package baseline (`load` is a no-op); every other skin is pure
+addition under `apps/web/src/skins/<id>/` (`index.ts`, `tokens.css`, `skin.css`,
 `fonts.ts`). Skin CSS may use exactly two selector prefixes: `:root[data-skin='<id>']`
 (tokens) and `[data-skin='<id>']` (signature surfaces). Nothing else — no bare classes,
 no `!important` wars with utilities.
 
+Every manifest field must have a consumer; the registry test fails on a field nothing
+reads, which is how `widgets` was caught.
+
 ## Token contract
 
-Frozen: every variable already in `apps/web/src/index.css` (surfaces, text, borders,
-`--signal`, `--ok/--warn/--danger`, `--brand-*`, `--sidebar-*`, `--radius`, …).
-Components reference **names only**; skins override **values only**. Additions:
+Frozen: every variable in `apps/web/src/index.css` (surfaces, text, borders, `--signal`,
+`--ok/--warn/--danger`, `--brand-*`, `--sidebar-*`, `--radius`, …). Components reference
+**names only**; skins override **values only**. Additions since M1:
 
 | Token | Role |
 |---|---|
 | `--scrim` | overlay base color (alpha at use site: `bg-scrim/50` replaced the last hardcoded `bg-black/50` in shadcn primitives) |
-| `--surface-inverted` / `-ink` / `-dim` | the "well": a surface darker than the page for terminal/code/diff readouts (consumed by skins; unused by Signal itself) |
-| `--app-font-sans` / `--app-font-mono` / `--app-font-display` | runtime font hooks — the `@theme inline` layer maps `--font-sans/--font-mono/--font-display` onto them, so **skins swap font families by overriding a variable** (previously the theme inlined literal stacks and runtime swapping was impossible) |
+| `--surface-inverted` / `-ink` / `-dim` | the "well": a surface darker than the page for terminal/code/diff readouts |
+| `--app-font-sans` / `--app-font-mono` / `--app-font-display` / `--app-font-label` | runtime font hooks — the `@theme inline` layer maps `--font-*` onto them, so a skin swaps families by overriding a variable |
+| `--panel-pad(-wide)`, `--panel-head-h`, `--table-head-h`, `--row-h`, `--control-h(-sm/-lg)`, `--gap(-tight)`, `--touch`, `--tray` | density contract: panel chrome, table headers, rows and every control's height (P7 added the control/table/tray set so BAY's machined controls did not need per-component px) |
+| `--radius-panel` / `--radius-well`, `--shadow-panel`, `--press-shift` / `--shadow-press` | material contract. `--press-shift`/`--shadow-press` are **read** by `[data-slot='button']:active`; Signal sets them to zero (no displacement), BAY to 2px (a key that goes down) |
+| `--lamp-ok/warn/fail/off`, `--state-ok/warn/fail-ink` | status device colours: the lamp body (tones) and the *ink* the state word is printed in |
+| `--marginalia-w` | the folio column's width (the slot is the base's; the width is the skin's) |
+| `--label-size(-sm)`, `--data-size(-sm)`, `--readout-size*` | type scale for the three roles (`.role-label`, `.role-data`, `.role-readout`) |
+| `--motion-seat` (180ms) / `--motion-breath` (2.4s) | the two sanctioned motions: a panel seating, a lamp breathing (both zeroed by the global reduced-motion block) |
 
 ## Status truth is data, never style
 
-The scattered status dots were consolidated into `StateSignal`
-(`src/components/state-signal.tsx`): one primitive, `data-state="<semantic state>"`
-on the DOM, color classes mapped from state (`SIGNAL_DOT_CLASS` for HTML,
-`SIGNAL_FILL_CLASS` for SVG — the mesh topology consumes the same map). Pulse is an
-explicit per-site prop (a running job is steady in the jobs table, pulsing in the chat
-tool row — both pre-existing behaviors preserved). Skins restyle through
-`[data-skin] [data-state=…]`; a future skin may render the state as a **word**
-(LEDGER) — the word strings already exist in i18n (`machines.online` etc.).
+One device, two call shapes (P8 closed this — D-13):
 
-Replaced sites: chat tool-card (4), channel tabs, session-page gutter + working dot,
-Machines presence, machine-detail job badges, Dashboard fleet rows, SkillHub badge,
-mesh-topology legend/nodes. Deliberate exclusion: `todo-panel`'s `StatusGlyph` (a
-check/ring/dash glyph trio, not a status dot — already fully token-driven).
+- **`Lamp`** (`components/kit/lamp.tsx`) — the status *readout*: wrapper +
+  `data-slot="lamp-body"` + an optional word/label. Its shape follows
+  `manifest.statusStyle` (dot / LED / phosphor lamp / printed word).
+- **`StateSignal`** (`components/state-signal.tsx`) — the inline *mark*: the same
+  `data-slot="lamp-body"` element carrying the same `data-state`, with no wrapper and no
+  word channel, so it fits a 2px gutter or a tool row.
+
+Both carry `data-state="<semantic state>"`; `SIGNAL_TONE` maps the 18 states onto five
+tones and both devices read it, so a new state cannot be added without choosing a tone,
+and a skin writes **one** rule family (`[data-skin='x'] [data-slot='lamp-body'][data-state=…]`)
+instead of one per device. Before P8 they were two element shapes: BAY carried every LED
+rule twice, and a word-style skin could only neutralize one of them.
+
+A skin that replaces colour with a printed word (`statusStyle: 'word'`) gets no lamp body
+from `Lamp`, and hides the mark itself —
+`[data-skin='ledger'] [data-slot='lamp-body'] { display: none }` — because only the skin
+knows whether a word can be printed where the mark sits. The word strings live in i18n.
+
+`SIGNAL_FILL_CLASS` remains the SVG equivalent (the mesh topology fills nodes from the
+same map).
 
 ## Shell annotations (no structural variants)
 
-`app-shell.tsx` carries `data-region="sidebar|brand|nav|signed-in|header|main"`, and
-every nav item carries `data-nav-group="nav|mesh|asset|access|admin"` (menu overhaul,
-2026-09-24: `fleet` and `tokens` are gone — mesh = the machine network plus the chats
-on it; assets = MCP/profiles/resources/skill-hub; access = credentials/providers/
-tokens). Group headings render in the default chrome as `data-nav-heading` divs
-interleaved between the flat anchor siblings (anchors MUST stay siblings — BAY's
-spine plates collapse on `a[x] ~ a[x]`; the 'nav' group, Home, is headingless).
-Skins restyle and re-lay these regions in place (BAY's numbered bay spine = a CSS grid split
-of the existing sidebar + CSS-counter numbering of the groups; nothing in the DOM
-restructures). The mesh visualization swaps through the topology registry (M3), sharing
-one data contract.
+`data-region` slots rendered by `app-shell.tsx` and friends: `chrome`, `spine`, `brand`,
+`nav`, `plate`, `header`, `watchbar`, `baystrip`, `main`, `marginalia`. Nav items carry
+`data-nav-group="nav|mesh|asset|access|admin"` (menu overhaul 2026-09-24: `fleet` and
+`tokens` are gone — mesh = the machine network plus the chats on it; assets =
+MCP/profiles/resources/skill-hub; access = credentials/providers/tokens), and the spine
+renders each group's `number` (`01`…`05`) + label from the nav manifest — **data, never
+CSS `content:`**.
+
+`marginalia` is a base slot **outside** the content frame: empty it is `display: none`
+and costs nothing; a page fills it with `<PageSlot slot="margin">`. That is how LEDGER's
+folio column arrives without touching the skeleton.
+
+Skins restyle and re-lay these regions in place; nothing in the DOM restructures. The
+mesh visualization swaps through the topology registry, sharing one data contract.
+
+## The two hard rules
+
+A skin may not:
+
+1. **inject text with `content:`** — text is data the CSS cannot know (the bay numbers
+   were injected that way and could never follow the manifest);
+2. **tear a component open with negative margins** — the remedy is a base hook, not
+   surgery.
+
+Both are asserted by the registry test over every `skins/*/skin.css` (comments stripped),
+so a new skin cannot break them by accident.
+
+## Topology registry
+
+`components/topology.tsx` maps the manifest's `topology` onto a renderer:
+`constellation` (the SVG fan-in/out, the product's signature), `plate` (the same mesh as
+a two-column list; also what `constellation` degrades to on narrow screens) and `radar`
+(an instrument sweep, built in P7). All three are real; `radar` has no shipped consumer —
+kept because the key is part of the frozen contract and a third skin gets it by editing
+its manifest alone.
+
+## Skeleton flexibility (how the deferred skins are still safe)
+
+P7 proved the skeleton can host NIGHTWATCH / LEDGER **without structural change** by
+running a placeholder skin in a real browser, one line of the promise at a time: region
+slots (the folio column appeared and moved `main` without breaking it), `statusStyle:
+'word'`, the via-token topology swap, no light-mode assumptions in structure, the accent
+withdrawn to ink (with "current" still carried by position and weight), and density/fonts
+entirely through tokens. Two real gaps surfaced that way — the missing folio mount and
+the two status devices — and both were fixed rather than documented.
 
 ## Snapshot rig
 
 `scripts/ui-snap.mjs` boots the server (memory driver) + web dev server, seeds honest
 data over the API, and captures **route × skin × mode × viewport** (desktop 1440×900,
 mobile 390×844 via CDP device emulation — headless Chrome clamps raw windows at 500px,
-so raw `--window-size=390` screenshots lie). Every mobile capture on a shelled route
-also records a **drawer-open variant** (`<name>.drawer.png`) — the drawer mirrors the
-sidebar (grouped nav + account block) and is a designed surface. `--update` refreshes
-the baseline (`docs/dev/ui-baselines/`, machine-local by gitignore policy); without it
-the rig compares with pixelmatch and fails on real drift. Run it before merging
-skin-visible changes.
+so raw `--window-size=390` screenshots lie). `--update` refreshes the baseline
+(`docs/dev/ui-baselines/`, machine-local by gitignore policy) and prunes entries the
+matrix no longer produces; without it the rig compares with pixelmatch and fails on real
+drift. Run it before merging skin-visible changes.
+
+Determinism is enforced where it can be: reduced motion + frozen clock, an injected mask
+for timestamps/ids, `document.fonts` gated on the active skin's families, and a settle
+gate that waits for network-quiet *and* two byte-identical frames (socket.io long-polls
+forever, so `networkidle` never fires). Single-mode skins are not mirrored in the rig —
+the capture reads the resolved mode off the document and skips the duplicate shot
+(measured before P8: 22 of 88 baselines were byte-identical pairs).
 
 ## Non-goals / future
 
-- No layout-variant mechanism, no per-skin component code (beyond the widget slots).
-- LEDGER (M4) needs `statusStyle: 'word'` support in `StateSignal` (render dot + word,
-  skin chooses which shows) and the `marginalia` widget — both are contract slots
-  already; the skin itself is a product decision deferred.
+- No layout-variant mechanism, no per-skin component code.
+- NIGHTWATCH / LEDGER themselves: product decisions, deferred. Their contract slots
+  (`statusStyle: 'word' | 'lamp'`, `marginalia`, the topology keys) are in place and
+  exercised by tests.
 - Server-side per-user skin preference — explicitly not built (localStorage only).
+- Font subsetting is per-package (`latin-*.css` from Fontsource); the CJK chain in
+  `--font-sans` stays system fonts, and extended-Latin characters beyond the shipped
+  subset fall back to the system stack.
