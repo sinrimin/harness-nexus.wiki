@@ -82,6 +82,8 @@ The control scale is only real if **every** control reads it: `ui/button` did fr
 - **A phone Sender trades values for icons, not for labels.** Below `sm` the chat Sender's three config controls are icon buttons (permission / model / effort) and the picker is where the value is read, check included; from `sm` up they show the value and a chevron. Labelling each control was tried and rejected in review — it made an already-tight strip taller. The fingertip comes from the same overlay hit area as the table rules above.
 - **A Well hugs its value.** In a flex container an inline-flex well stretches (a black bar across every card in BAY); `self-start` at the call site / a block parent restores the comps' behaviour. Table cells use the chip scale for protocol values — the comps' `wchip wide` carries whole session ids — while `well` belongs to kv rows and labelled fields.
 - **When the base must opt OUT of a skin, the opt-out is a variant.** Skin rules are unlayered, so no Tailwind utility can out-vote one: the chat Sender's config selects carried `border-none bg-transparent shadow-none` and BAY still painted them as inverted LCD windows. `SelectTrigger variant="bare"` (`data-variant="bare"`) is the socket — the skin scopes its window rule with `:not([data-variant='bare'])`, and any future bare select gets the exemption by asking for it. Reported as "无论主题，都只显示文字或图标，不要底色和边框了".
+- **A piloted bay never moves its address.** The live bay's lamp sits in the module's top corner (`absolute`), not in the number's row: a lamp beside the address pushed the address sideways on the one bay the eye is on (reported from a desktop). Same rule as the hit areas — the marker may not re-lay-out the thing it marks.
+- **A topbar action shrinks to its icon on a phone** (`shell/page-action.tsx`): the bar is 48px and already holds the drawer button, the identity and three toggles. Icon + label from `sm` up, the icon alone below with the name in `aria-label`/`title`. It is one component because "uniform" has to be a property of the code: two pages had grown their own `hidden sm:inline` span and six had not.
 - **The Sender's toolbar sits on its baseline, not on its centre.** `items-end`: the config words line up with the Send control they sit beside. Centring them against a taller button floated them a few pixels above the card's edge ("下拉菜单离下边距特别远"), and the row's height came from a 36px circle that was never in the comp — the control height is `--control-h`, the shape a rounded square (the skin's radius), and on a phone the fingertip stays `--touch`.
 | `--radius-panel` / `--radius-well`, `--shadow-panel`, `--press-shift` / `--shadow-press` | material contract. `--press-shift`/`--shadow-press` are **read** by `[data-slot='button']:active`; Signal sets them to zero (no displacement), BAY to 2px (a key that goes down) |
 | `--lamp-ok/warn/fail/off`, `--state-ok/warn/fail-ink` | status device colours: the lamp body (tones) and the *ink* the state word is printed in |
@@ -137,14 +139,14 @@ vertical-rl` on `.role-label-vertical`; the comp's 72px was mostly air once the 
 turned sideways) — reported from a phone as "PC 模式不需要占那么大空间，竖着展示文字，
 宽度压缩到 30px". Bays keep a `--bay-h` floor so the rack still reads as units.
 
-`baystrip` (the mobile strip of bays) is **retired** (2026-09-25): five categories that
-each landed on a section's FIRST page made switching between interior pages a drawer
-trip. Where the plate is hidden (<900px) the topbar now carries a **nav menu**
-(`shell/nav-menu.tsx`, `data-nav-menu="trigger"`, every destination grouped under the
-same engraved names, 24px of box + a 2.5rem overlay hit area) and the row the strip
-occupied goes back to the content. The drawer stays (full nav + account). So there is no
-mobile section REGION any more: a skinnable mobile band would be a new slot, not a
-revival of that one.
+`baystrip` (the mobile strip of five BAYS) became **`navstrip`** (2026-09-25): a bay-only
+strip landed every tap on a section's FIRST page, so switching between interior pages was
+a drawer trip ("切换非常麻烦") — and a caret menu next to the title was rejected in review
+as a second copy of the drawer button. The strip keeps its dress (numbered, hairline
+separated, the current item underlined in the accent, non-wrapping horizontal scroll,
+its own scrollbar hidden) and carries **every destination** now, section address first:
+`03 技能 │ 03 子代理`. It scrolls the current item into view, and on a coarse pointer each
+item is 2.5rem tall. The drawer stays (full nav + account).
 
 `marginalia` is a base slot **outside** the content frame: empty it is `display: none`
 and costs nothing; a page fills it with `<PageSlot slot="margin">`. That is how LEDGER's
