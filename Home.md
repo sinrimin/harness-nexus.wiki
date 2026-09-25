@@ -37,6 +37,8 @@ the historical roadmap).
 ## For developers
 
 - [Documentation map](doc-map.md) — what PRD / design / research docs are, indexed by phase
+- [Web console design system](design-ui-system.md) — skeleton, content language and interaction rules of the console (issue #23)
+- [Skin system](design-skin-system.md) — the skin axis: tokens, hooks, the status device, the snapshot rig (issue #23)
 - [Historical roadmap](roadmap.md) — phase status through Phase 9 W16 (2026-09); forward planning now lives in [issues + milestones](https://github.com/sinrimin/harness-nexus/milestones)
 - Development workflow (issues, branches, verification, releases): [CONTRIBUTING.md](https://github.com/sinrimin/harness-nexus/blob/main/CONTRIBUTING.md)
 

@@ -16,6 +16,8 @@
 
 **For developers**
 - [Documentation map](doc-map.md)
+- [Design system](design-ui-system.md)
+- [Skin system](design-skin-system.md)
 - [Historical roadmap](roadmap.md)
 - [CONTRIBUTING](https://github.com/sinrimin/harness-nexus/blob/main/CONTRIBUTING.md)
 - [Architecture (repo)](https://github.com/sinrimin/harness-nexus/blob/main/docs/architecture.md)
