@@ -81,6 +81,8 @@ The control scale is only real if **every** control reads it: `ui/button` did fr
 - **A pinned table column is an overlay, so a tap target inside a row must not be a bigger BOX.** `(pointer: coarse)` used to raise the row menu and a Well's copy affordance with `min-width/min-height: 2.5rem`; inside a Well that inflated the well (242×50) and its row (33 → 51px) and pushed the copy icon under the pinned column. The extra area is an overlay hit area (`::after`), the visuals stay at their designed size.
 - **A phone Sender trades values for icons, not for labels.** Below `sm` the chat Sender's three config controls are icon buttons (permission / model / effort) and the picker is where the value is read, check included; from `sm` up they show the value and a chevron. Labelling each control was tried and rejected in review — it made an already-tight strip taller. The fingertip comes from the same overlay hit area as the table rules above.
 - **A Well hugs its value.** In a flex container an inline-flex well stretches (a black bar across every card in BAY); `self-start` at the call site / a block parent restores the comps' behaviour. Table cells use the chip scale for protocol values — the comps' `wchip wide` carries whole session ids — while `well` belongs to kv rows and labelled fields.
+- **When the base must opt OUT of a skin, the opt-out is a variant.** Skin rules are unlayered, so no Tailwind utility can out-vote one: the chat Sender's config selects carried `border-none bg-transparent shadow-none` and BAY still painted them as inverted LCD windows. `SelectTrigger variant="bare"` (`data-variant="bare"`) is the socket — the skin scopes its window rule with `:not([data-variant='bare'])`, and any future bare select gets the exemption by asking for it. Reported as "无论主题，都只显示文字或图标，不要底色和边框了".
+- **The Sender's toolbar sits on its baseline, not on its centre.** `items-end`: the config words line up with the Send control they sit beside. Centring them against a taller button floated them a few pixels above the card's edge ("下拉菜单离下边距特别远"), and the row's height came from a 36px circle that was never in the comp — the control height is `--control-h`, the shape a rounded square (the skin's radius), and on a phone the fingertip stays `--touch`.
 | `--radius-panel` / `--radius-well`, `--shadow-panel`, `--press-shift` / `--shadow-press` | material contract. `--press-shift`/`--shadow-press` are **read** by `[data-slot='button']:active`; Signal sets them to zero (no displacement), BAY to 2px (a key that goes down) |
 | `--lamp-ok/warn/fail/off`, `--state-ok/warn/fail-ink` | status device colours: the lamp body (tones) and the *ink* the state word is printed in |
 | `--marginalia-w` | the folio column's width (the slot is the base's; the width is the skin's) |
@@ -115,12 +117,34 @@ same map).
 ## Shell annotations (no structural variants)
 
 `data-region` slots rendered by `app-shell.tsx` and friends: `chrome`, `spine`, `brand`,
-`nav`, `plate`, `header`, `watchbar`, `baystrip`, `main`, `marginalia`. Nav items carry
+`nav`, `plate`, `header`, `watchbar`, `main`, `marginalia`. Nav items carry
 `data-nav-group="nav|mesh|asset|access|admin"` (menu overhaul 2026-09-24: `fleet` and
 `tokens` are gone — mesh = the machine network plus the chats on it; assets =
 MCP/profiles/resources/skill-hub; access = credentials/providers/tokens), and the spine
 renders each group's `number` (`01`…`05`) + label from the nav manifest — **data, never
 CSS `content:`**.
+
+A bay's name is **English and uppercase in both locales** (`NAV MESH ASSET ACCESS
+ADMIN`): it is an address engraved on a rack, not prose, and translating it is how one
+section ends up with two names. The manifest carries `label` (the engraving, constant)
+beside `labelKey` (the section as a LINK in the page trail, translated) — the same split
+as the wire values that stay English in both locales. 01-skeleton.md §6 had drawn the
+phone strip as `NAV MESH ASSET ACCES ADMIN` all along; the skeleton shipped with the
+translated names instead, which is what a phone reported.
+
+The spine is **30px wide with its name running down** (`--spine-w`, `writing-mode:
+vertical-rl` on `.role-label-vertical`; the comp's 72px was mostly air once the name
+turned sideways) — reported from a phone as "PC 模式不需要占那么大空间，竖着展示文字，
+宽度压缩到 30px". Bays keep a `--bay-h` floor so the rack still reads as units.
+
+`baystrip` (the mobile strip of bays) is **retired** (2026-09-25): five categories that
+each landed on a section's FIRST page made switching between interior pages a drawer
+trip. Where the plate is hidden (<900px) the topbar now carries a **nav menu**
+(`shell/nav-menu.tsx`, `data-nav-menu="trigger"`, every destination grouped under the
+same engraved names, 24px of box + a 2.5rem overlay hit area) and the row the strip
+occupied goes back to the content. The drawer stays (full nav + account). So there is no
+mobile section REGION any more: a skinnable mobile band would be a new slot, not a
+revival of that one.
 
 `marginalia` is a base slot **outside** the content frame: empty it is `display: none`
 and costs nothing; a page fills it with `<PageSlot slot="margin">`. That is how LEDGER's
