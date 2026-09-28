@@ -192,6 +192,14 @@ design. The comps show them at full fidelity; these are the rules a new page has
 - The composer is a panel on the bottom of the column (plan, queue, input, controls). The send
   control is the panel's `bg-primary` action — never `--signal`; the config selects are `bare`;
   the toolbar sits on its baseline.
+- **The context meter is one device in two shapes**: from `sm` up the figures plus the comp's
+  62×7 bar, below it a **ring** with no text — the figures-and-bar row was the widest thing in
+  a toolbar that also has to hold four controls and Send on a 390px phone. Both shapes are the
+  same control and open the same details on click (label, fraction, percentage, a full-width
+  bar), on the popover material the menus already use. The adapter is the only source: no
+  occupancy reported, nothing renders. Tone is the pressure — neutral, warn above 80%, danger
+  above 95% — and it drives every form on both surfaces, `data-tone` on the elements a skin
+  keys on (`meter`, `meter-fill`, `meter-ring`, `meter-ring-fill`).
 
 ### Overview
 
@@ -241,8 +249,12 @@ physical, irreversible actions (killing an adapter process, removing a machine).
 so these are designed here and built from the same materials as a panel: `FormDialog`
 (nameplate title + body + right-aligned actions), a right drawer (an `absolute` overlay with
 `--scrim`, not `fixed` — container queries would re-anchor `fixed`), dropdown menus (30px
-rows, sentence case for actions, tray on hover), toasts (a `Note`-shaped bar, bottom-right),
-tooltips (explanation only — machine data gets a Well with a copy button instead).
+rows, sentence case for actions, tray on hover), popovers (a readout the user asked for, not
+a list of actions — `components/ui/popover.tsx` copies the menus' surface classes on purpose),
+toasts (a `Note`-shaped bar, bottom-right), tooltips (explanation only — machine data gets a
+Well with a copy button instead). One floating material: whatever opened it, a card that
+floats is `bg-popover` + 1px border + `shadow-md`, and a skin restyles them together or not
+at all.
 
 **Disabled** always states its reason next to the control ("a job is already queued"),
 rather than only greying out.

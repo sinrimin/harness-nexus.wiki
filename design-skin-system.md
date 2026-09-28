@@ -138,7 +138,7 @@ read them):
 | `data-nav-group` / `data-nav-heading` | nav items + plate headings | which address an item belongs to (spine bays, plate headings, strip items) |
 | `data-bay-number` | spine + strip items | the bay's number, **rendered from data** — CSS `content:` injection is forbidden |
 | `data-surface` | kit | `panel`, `table`, `tray`, `well`, `readout`, `mesh` — the material class of a block |
-| `data-slot` | kit + shadcn primitives | the device: `panel-header`/`panel-title`/`panel-body`, `table-*`, `lamp`/`lamp-body`/`lamp-word`, `switch`/`switch-thumb`, `select-trigger`/`select-value`/`select-chevron`, `composer-tools`, `page-actions`, `chip`, `meter`/`meter-fill`, `copy`, … |
+| `data-slot` | kit + shadcn primitives | the device: `panel-header`/`panel-title`/`panel-body`, `table-*`, `lamp`/`lamp-body`/`lamp-word`, `switch`/`switch-thumb`, `select-trigger`/`select-value`/`select-chevron`, `composer-tools`, `page-actions`, `chip`, `meter`/`meter-fill`, `meter-ring`/`meter-ring-track`/`meter-ring-fill`, `copy`, … |
 | `data-state` | status devices + controls | the status truth (18 states) and control state (`checked`, …) — styling never rewrites it |
 | `data-tone` | kit | the accent intent, typed per device (`chip`: `default`/`muted`/`live`; `panel`: `default`/`live`; `note`: the status family). A skin that withdraws the accent (LEDGER) maps `live` onto ink — the hook stays, the colour changes |
 | `data-variant` | kit | a material variant **the base intends** (`Button`: `ghost`/`link`/`outline`; `SelectTrigger`: `bare`) — the skin hands back |
