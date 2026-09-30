@@ -123,9 +123,20 @@ carrier is the `session/prompt` RESPONSE, which we now read).
   token counts through usage events; claude's usage_update is occupancy +
   cumulative cost (0 through gateway models that return no usage) with full
   token+cache totals on the prompt RESPONSE; codex's wire is occupancy-only
-  (Rust binary, unpatchable); opencode 1.18.31 emitted nothing on the
-  notification stream in our rig (upstream #30118 says one per turn —
-  version drift to re-verify).
+  (Rust binary, unpatchable).
+- **opencode ground truth** (source-verified against the 1.18.31 binary AND
+  master `acp/service.ts`+`acp/usage.ts`, 2026-09-30): the prompt RESPONSE
+  ALWAYS carries per-turn usage in the RFD shape (`buildUsage`: in/out/total/
+  thought/cache-read/cache-write — no cost) → our `perTurn` mapping is right.
+  The per-turn `usage_update` (`{used, size, cost: cumulative USD}`) is
+  CONDITIONAL: upstream silently skips it (`if (!size) return`) when the
+  model's context limit is unknown — which is exactly the case for custom
+  providers (`"model": {}` with no `limit.context`, our Volcengine rig).
+  The round-1 "emitted nothing" reading was our rig's combination: pre-#44
+  build didn't read response usage + custom provider hit the silence; not
+  version drift (upstream #30118 is about emitting MORE often, mid-stream).
+  Rig note: adding `"limit": {"context": N}` to the provider's model entry
+  makes usage_update flow.
 
 ## Renderer (zero dependencies)
 
