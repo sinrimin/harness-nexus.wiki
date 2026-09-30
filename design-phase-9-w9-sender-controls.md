@@ -105,14 +105,21 @@ Caps: ≤32 modes, ≤256 option values, ≤64 options, strings ≤2k.
   - effort ← `category:'thought_level'`.
     Selects disabled while `turnActive` or not ready. Mode values are wire
     enums (English, per the i18n exception); labels come from the adapter.
-  - Effort ground truth (claude-code, wrapper 0.79): the option exists only
-    when the CURRENT model's catalog entry carries `supportedEffortLevels` —
-    a `[1m]` (1M-context) variant entry carries none, so sessions pinned to
-    e.g. `deepseek-v4.1-flash[1m]` show NO effort selector while bare-name
-    models do (verified on the rig both ways, CC 2.1.28x). An old session
-    still showing the selector is the pre-switch config snapshot replayed —
-    the control is not actually live there. Fix on the machine: add/choose
-    the bare-name entry in `availableModels`.
+  - Effort ground truth (claude-code, wrapper 0.79, CC 2.1.28x — binary-
+    verified): the option exists only when the CURRENT model's catalog entry
+    carries `supportedEffortLevels`, and CC marks a model effort-unsupported
+    at RUNTIME: when the API/gateway 400s a request carrying the new
+    `output_config.effort` parameter, CC latches the model
+    (`requestLatches.markEffortUnsupported`, in-memory per CC SDK process),
+    silently retries WITHOUT effort, and drops the levels from its catalog —
+    wrapper and web then honestly show no selector. Consequence: a gateway
+    that rejects the effort parameter (the Volcengine CodingPlan endpoint
+    did, 2026-10) loses the selector on NEW sessions after the first turn;
+    an old session still showing it is the pre-latch config snapshot
+    replayed. Restarting the daemon clears the latch until the next
+    rejected turn. NOT related to the `[1m]` suffix, the model generation,
+    or the CC minor version (263/280/285 all behave this way on a rejecting
+    gateway).
 - Dangerous modes (id ∈ {bypassPermissions, full-access, auto}) confirm via
   `window.confirm` first — same pattern as MachineDetail's actions.
 - Switch errors surface as toasts; state settles only through
