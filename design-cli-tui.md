@@ -45,11 +45,11 @@ bug (#38's logbook made the evidence durable; the TUI makes it live).
 ## The screen
 
 ```
- hnx tui — machine VgzF2zH8 · daemon 0.1.0-alpha.7 · server 127.0.0.1:17890 · up 2s · ses 0
+ hnx tui — machine Kz7wQ2xR · daemon 0.1.0-alpha.7 · server 127.0.0.1:17890 · up 2s · ses 0
  load 0.37 0.26 0.24 · cpu 14% · mem 2.9G/3.6G · disk 41.9G/58.9G · rss 104.5M
 ┌─ agents & sessions ──────────────────────────────────────────────── 1 ┐
 │warm  claude-code   ready     41s                                        │
-│claude-code  f3c9aa11  sonnet-4.6       BUSY    12m  18t   412.0k/21.0k │
+│claude-code  a1b2c3d4  sonnet-4.6       BUSY    12m  18t   412.0k/21.0k │
 ├─ ops log ─────────────────────────────────────────────────────────── 2 ┤
 │10:41:32 [log] hnx daemon: online (cli 0.1.0-alpha.7, proto 1, …)       │
 ├─ comm log ────────────────────────────────────────────────────────── 3 ┤
@@ -143,7 +143,8 @@ carrier is the `session/prompt` RESPONSE, which we now read).
   The per-turn `usage_update` (`{used, size, cost: cumulative USD}`) is
   CONDITIONAL: upstream silently skips it (`if (!size) return`) when the
   model's context limit is unknown — which is exactly the case for custom
-  providers (`"model": {}` with no `limit.context`, our Volcengine rig).
+  providers (`"model": {}` with no `limit.context` — the shape our rig's
+  custom provider has).
   The round-1 "emitted nothing" reading was our rig's combination: pre-#44
   build didn't read response usage + custom provider hit the silence; not
   version drift (upstream #30118 is about emitting MORE often, mid-stream).
