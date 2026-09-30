@@ -105,6 +105,14 @@ Caps: ≤32 modes, ≤256 option values, ≤64 options, strings ≤2k.
   - effort ← `category:'thought_level'`.
     Selects disabled while `turnActive` or not ready. Mode values are wire
     enums (English, per the i18n exception); labels come from the adapter.
+  - Effort ground truth (claude-code, wrapper 0.79): the option exists only
+    when the CURRENT model's catalog entry carries `supportedEffortLevels` —
+    a `[1m]` (1M-context) variant entry carries none, so sessions pinned to
+    e.g. `deepseek-v4.1-flash[1m]` show NO effort selector while bare-name
+    models do (verified on the rig both ways, CC 2.1.28x). An old session
+    still showing the selector is the pre-switch config snapshot replayed —
+    the control is not actually live there. Fix on the machine: add/choose
+    the bare-name entry in `availableModels`.
 - Dangerous modes (id ∈ {bypassPermissions, full-access, auto}) confirm via
   `window.confirm` first — same pattern as MachineDetail's actions.
 - Switch errors surface as toasts; state settles only through
