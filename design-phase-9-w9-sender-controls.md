@@ -119,12 +119,18 @@ Caps: ≤32 modes, ≤256 option values, ≤64 options, strings ≤2k.
     query fires during set-model). A gateway whose 400s DON'T match CC's
     effort_unsupported error shape (e.g. an expired-subscription
     InvalidSubscription) never latches — the same binary shows full effort
-    levels on the rig's dead gateway while a live CodingPlan gateway that
-    rejects the parameter shows none. An old session still displaying the
-    selector is the pre-latch snapshot replayed. Real fix is gateway-side
-    (accept/ignore `output_config.effort`); `CLAUDE_CODE_ALWAYS_ENABLE_
-    EFFORT=1` re-shows the selector but cannot make a rejecting gateway
-    honor it (and the latch outranks the env in the catalog check anyway).
+    levels on the rig's dead Volcengine gateway while a live gateway that
+    rejects the parameter shows none. Confirmed live case (2026-10): an
+    Aliyun Bailian Token Plan endpoint whose DeepSeek v4.1 model does not
+    support thinking-level switching (documented platform limit) — every
+    layer behaved honestly: gateway 400s the parameter, CC degrades +
+    latches, wrapper/web hide the selector. An old session still displaying
+    the selector is the pre-latch snapshot replayed (and is NOT actually
+    live there). Real fix is model/gateway-side (a model that supports
+    thinking-level switching, or platform adoption of
+    `output_config.effort`); `CLAUDE_CODE_ALWAYS_ENABLE_EFFORT=1` re-shows
+    the selector but cannot make a rejecting gateway honor it (and the
+    latch outranks the env in the catalog check anyway).
 - Dangerous modes (id ∈ {bypassPermissions, full-access, auto}) confirm via
   `window.confirm` first — same pattern as MachineDetail's actions.
 - Switch errors surface as toasts; state settles only through
