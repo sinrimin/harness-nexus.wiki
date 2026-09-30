@@ -98,6 +98,14 @@ issued:
   safe by construction: pgids in the ledger were created by a previous daemon
   instance of the same user; pid reuse across daemon restarts is bounded by
   the sweep running before any new adapter is spawned.
+- **win32 (#42):** adapters spawn ATTACHED (no `detached`), the ledgered
+  "pgid" is the bare leader pid, and every probe/signal goes to the POSITIVE
+  pid (`groupSignalTarget()` — `kill(-pid, …)` on Windows has no process-group
+  semantics and simply throws, which once made every adapter read as dead and
+  the 60s audit tear down every session as `agent-exited` within a minute of
+  creation). The /proc zombie walk is POSIX-only; on win32 the `kill(pid, 0)`
+  answer stands. Grandchild orphaning on win32 kills is accepted v1 — a Job
+  Object is the proper later hardening.
 - **Periodic audit (60s, unref'd interval):** ledger entries whose group is
   gone are file-deleted (crash cleanup); sessions map entries with a dead
   group are torn down (`onExit` already covers most, this is the backstop).
