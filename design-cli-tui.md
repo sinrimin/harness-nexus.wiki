@@ -84,32 +84,48 @@ New introspection surface (all in `attachChatHandlers`' returned handle):
 
 ## Token accounting
 
-- **Dialect pick** (`daemon/usage.ts` `normalizeUsage`): one place knows every
-  upstream spelling — `inputTokens`/`input`, `outputTokens`/`output`,
-  cacheRead ← `cacheReadInputTokens` | `cache_read_input_tokens` |
-  `cachedInputTokens` | `prompt_cache_hit_tokens`, cacheWrite ←
+Rewritten by #44 after a five-target empirical dialect survey (issue #44 has
+the captured payloads). The ACP spec's `usage_update` is session-level
+context occupancy + CUMULATIVE cost ONLY — per-turn token counts are not in
+the protocol today (the end-turn-token-usage RFD is still Draft, and its v1
+carrier is the `session/prompt` RESPONSE, which we now read).
+
+- **Dialect pick** (`daemon/usage.ts` `normalizeUsage`): one place knows
+  every upstream spelling — `inputTokens`/`input`, `outputTokens`/`output`,
+  cacheRead ← `cachedReadTokens` (ACP strawman + claude wrapper response) |
+  `cacheReadInputTokens` | `cache_read_input_tokens` | `cachedInputTokens` |
+  `prompt_cache_hit_tokens`, cacheWrite ← `cachedWriteTokens` |
   `cacheCreationInputTokens` | `cache_creation_input_tokens` |
   `cacheWriteInputTokens`. deepseek's `prompt_cache_miss_tokens` deliberately
-  does NOT map to cacheWrite ("uncached input" ≠ "cache write"). All three
-  mapping layers funnel through it: `mapAcpUpdate`'s `usage_update` arm, the
-  dsh commit mapper, the pi connection's `message_end`.
-- **Schema**: the semantic `usage` event gained optional
-  `cacheReadTokens`/`cacheWriteTokens` (shared, additive). Absent = unknown,
-  never zero — the TUI renders `-`.
-- **Ledger**: `UsageLedger.record()` fires from `emitEvent` on every
-  token-bearing usage event, keyed `(target, model)` with per-session
-  subtotals. Every shipped adapter reports PER-TURN counts (claude's
-  usage_update at turn end, opencode per message, pi's message_end, dsh's
-  committed block), so the ledger SUMS; a future running-counter dialect
-  would need an explicit flag, not silence. History replays ride
-  `emitHistory`, never `emitEvent`, so a resync cannot double-count;
-  occupancy-only updates (dsh's wire `used`/`size`) carry no counts and are
-  skipped. A mid-session model switch re-labels the session view and keeps
-  the per-model rows separate. Daemon-lifetime, in-memory — nothing persists
-  across restarts (v2 candidate: append to `~/.hnx/logs/`).
-- **Rig-pending**: which upstreams actually carry cache fields today is
-  unverified per target — the pick is tolerant, the pane shows what arrives,
-  and absent columns show `-` (honesty over decoration).
+  does NOT map to cacheWrite ("uncached input" ≠ "cache write"). All mapping
+  layers funnel through it: `mapAcpUpdate`'s `usage_update` arm, the
+  `session/prompt` response capture, the dsh commit mapper, the pi
+  connection's `message_end`.
+- **Schema** (additive): `usage` events gained `cacheReadTokens`/
+  `cacheWriteTokens` + `costUsd` (from `usage_update.cost.amount`, USD only);
+  `turn_result` events gained an optional nested `usage` object — the RFD's
+  v1 shape.
+- **Turns count ONLY on `turn_result`** — the one universal per-turn signal.
+  Counting usage events too would double every dsh/pi/claude turn.
+- **Response usage** (`session/prompt` result) is applied per KNOWN dialect
+  only (`responseUsageMode`): claude-code = session-CUMULATIVE (the wrapper's
+  `sessionUsage()` off `accumulatedUsage`) → delta-accounted with
+  reset-re-credit; opencode = PER-TURN → summed. Unknown targets are ignored
+  outright — counting an unverified dialect (or one that also reports
+  through usage events) would double-count.
+- **`cost.amount` is session-cumulative by spec** → delta-accounted into
+  per-(target, model) `costUsd`; the TUI pane gains a `$` column.
+- Per-session subtotals key off the W9 config's model select; a mid-session
+  model switch re-labels and restarts the delta baselines. History replays
+  ride `emitHistory`, never `emitEvent`, so a resync cannot double-count.
+  Daemon-lifetime, in-memory — nothing persists across restarts.
+- **Survey results** (2026-10-01, real turns): dsh + pi report real in/out
+  token counts through usage events; claude's usage_update is occupancy +
+  cumulative cost (0 through gateway models that return no usage) with full
+  token+cache totals on the prompt RESPONSE; codex's wire is occupancy-only
+  (Rust binary, unpatchable); opencode 1.18.31 emitted nothing on the
+  notification stream in our rig (upstream #30118 says one per turn —
+  version drift to re-verify).
 
 ## Renderer (zero dependencies)
 
