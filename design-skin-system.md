@@ -41,9 +41,11 @@ Decisions (2026-09-23, amended after P7/P8 and the shell round of 2026-09-25):
   persisted as `hnx.skin`, driven by `SkinProvider`
   (`src/components/skin-provider.tsx`) + `src/skins/registry.ts`.
 
-A manifest declares `modes: ['light']` etc. A **single-mode skin locks the theme toggle**
-(`ThemeToggle` disables with an explanatory title) and switching onto it forces the mode
-it ships. The rig does not mirror this: it asks the document which mode it resolved to
+A manifest declares `modes: ['light']` etc. A **single-mode skin HIDES the theme toggle**
+(#41 — `ThemeToggle` returns null; it used to render a `disabled` icon, which on touch
+devices is a dead target whose slipped taps hit the neighbor: the star link in the
+corner, the skin picker in the drawer) and switching onto it forces the mode it ships.
+The rig does not mirror this: it asks the document which mode it resolved to
 and skips the shot when the skin locked the other one (§Snapshot rig).
 
 ## Manifest (the contract every skin declares)
