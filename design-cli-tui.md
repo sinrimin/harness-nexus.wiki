@@ -24,6 +24,18 @@ bug (#38's logbook made the evidence durable; the TUI makes it live).
   can in theory pin a lock on an unrelated process; the failure mode is a
   refusal with a pid to inspect, never a double dispatch. `hnx mcp serve`
   takes no lock (it is not a /ctl presence).
+- **#45 hardening** (after the survey incident — four concurrent daemons
+  triple-billed one prompt): lock creation is ATOMIC (`O_CREAT|O_EXCL`;
+  concurrent starts have exactly one winner, steal retries converge the same
+  way). The lock alone is still deletable, so the SERVER enforces the same
+  invariant: the `/ctl` handshake refuses a machine whose room already holds
+  a live socket (`machine already connected`), plus a `ctl:duplicate`
+  post-handshake fence for the same-tick race. The daemon self-retries such
+  refusals with backoff — Socket.IO treats a middleware refusal as PERMANENT
+  (tears the manager down; without the retry a transiently refused daemon
+  exited silently with code 0) — and stands down (clear error, exit 1) after
+  10 straight refusals, on `ctl:duplicate`, or on a server-initiated
+  disconnect. `CtlDuplicateEvent` lives in `shared/realtime.ts`.
 - **Console capture**: while the TUI owns stdout, the global `console.*` is
   redirected to logbook `log` entries (ops pane renders them, ops.log
   persists them) — the daemon's own boot banner and any stray dependency

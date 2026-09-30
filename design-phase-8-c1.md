@@ -52,6 +52,19 @@ handler exists yet.
      expiry, user active) + `machineId` must match `enrollmentPatId`'s
      machine. Join `machine:<id>`; presence up; broadcast `machine:status`
      online to `user:<owner>` + `admins` on `/app`; save `lastSeenAt`.
+   - **#45 — one live socket per machine, enforced HERE**: after the auth
+     checks, the middleware refuses the handshake when the machine's room
+     already holds a live socket (`machine already connected` connect_error;
+     first-come stays). Rationale: `toCtl` is a room broadcast — N sockets
+     mean every prompt bills Nx and every dispatched job runs Nx; the client
+     pid lock is advisory and deletable, so the server carries the real
+     invariant. A post-handshake fence (emit `ctl:duplicate`, drain
+     presence, delayed `disconnect(true)` — the delay lets the event flush,
+     the manual presence drain keeps the KEEPER's channels from being
+     reaped) covers the same-tick double-connect race. Genuine restarts are
+     unaffected (the old socket drops before the replacement dials); a
+     blip recovers because the refused daemon retries with backoff until
+     the stale socket times out (see `design-cli-tui.md` #45 hardening).
    - `machine:hello` handler: zod-parse, persist daemon metadata, ack
      `{ proto: 1, machineId }`.
    - disconnect: presence down → broadcast offline + save `lastSeenAt`.
