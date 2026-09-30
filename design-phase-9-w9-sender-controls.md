@@ -106,20 +106,25 @@ Caps: ≤32 modes, ≤256 option values, ≤64 options, strings ≤2k.
     Selects disabled while `turnActive` or not ready. Mode values are wire
     enums (English, per the i18n exception); labels come from the adapter.
   - Effort ground truth (claude-code, wrapper 0.79, CC 2.1.28x — binary-
-    verified): the option exists only when the CURRENT model's catalog entry
-    carries `supportedEffortLevels`, and CC marks a model effort-unsupported
-    at RUNTIME: when the API/gateway 400s a request carrying the new
-    `output_config.effort` parameter, CC latches the model
-    (`requestLatches.markEffortUnsupported`, in-memory per CC SDK process),
-    silently retries WITHOUT effort, and drops the levels from its catalog —
-    wrapper and web then honestly show no selector. Consequence: a gateway
-    that rejects the effort parameter (the Volcengine CodingPlan endpoint
-    did, 2026-10) loses the selector on NEW sessions after the first turn;
-    an old session still showing it is the pre-latch config snapshot
-    replayed. Restarting the daemon clears the latch until the next
-    rejected turn. NOT related to the `[1m]` suffix, the model generation,
-    or the CC minor version (263/280/285 all behave this way on a rejecting
-    gateway).
+    verified, user-rig cross-checked): the option exists only when the
+    current model's catalog entry carries `supportedEffortLevels`, and CC
+    decides that with a RUNTIME latch: any request carrying the new
+    `output_config.effort` parameter — including the side-query probe sent
+    during set-model, BEFORE the first message — that the gateway 400s
+    makes CC `markEffortUnsupported(resolvedModel)` (in-memory per CC SDK
+    process, keyed by the BARE model name, so switching between `[1m]` and
+    bare entries does not escape it), silently retry without effort, and
+    drop the levels from the catalog; wrapper and web then honestly show no
+    selector. A probe that only opens a session still latches (the side
+    query fires during set-model). A gateway whose 400s DON'T match CC's
+    effort_unsupported error shape (e.g. an expired-subscription
+    InvalidSubscription) never latches — the same binary shows full effort
+    levels on the rig's dead gateway while a live CodingPlan gateway that
+    rejects the parameter shows none. An old session still displaying the
+    selector is the pre-latch snapshot replayed. Real fix is gateway-side
+    (accept/ignore `output_config.effort`); `CLAUDE_CODE_ALWAYS_ENABLE_
+    EFFORT=1` re-shows the selector but cannot make a rejecting gateway
+    honor it (and the latch outranks the env in the catalog check anyway).
 - Dangerous modes (id ∈ {bypassPermissions, full-access, auto}) confirm via
   `window.confirm` first — same pattern as MachineDetail's actions.
 - Switch errors surface as toasts; state settles only through
