@@ -115,22 +115,20 @@ Caps: ≤32 modes, ≤256 option values, ≤64 options, strings ≤2k.
     process, keyed by the BARE model name, so switching between `[1m]` and
     bare entries does not escape it), silently retry without effort, and
     drop the levels from the catalog; wrapper and web then honestly show no
-    selector. A probe that only opens a session still latches (the side
-    query fires during set-model). A gateway whose 400s DON'T match CC's
-    effort_unsupported error shape (e.g. an expired-subscription
-    InvalidSubscription) never latches — the same binary shows full effort
-    levels on the rig's dead Volcengine gateway while a live gateway that
-    rejects the parameter shows none. Confirmed live case (2026-10): an
-    Aliyun Bailian Token Plan endpoint whose DeepSeek v4.1 model does not
-    support thinking-level switching (documented platform limit) — every
-    layer behaved honestly: gateway 400s the parameter, CC degrades +
-    latches, wrapper/web hide the selector. An old session still displaying
-    the selector is the pre-latch snapshot replayed (and is NOT actually
-    live there). Real fix is model/gateway-side (a model that supports
-    thinking-level switching, or platform adoption of
-    `output_config.effort`); `CLAUDE_CODE_ALWAYS_ENABLE_EFFORT=1` re-shows
-    the selector but cannot make a rejecting gateway honor it (and the
-    latch outranks the env in the catalog check anyway).
+    selector. In short: when some platforms answer `output_config.effort`
+    incorrectly (a rejection instead of accepting/ignoring it), CC stops
+    showing the thinking-level selector for that model. A probe that only
+    opens a session still latches (the side query fires during set-model).
+    A gateway whose 400s DON'T match CC's effort_unsupported error shape
+    (e.g. a plain subscription-expired error) never latches — the same
+    binary can show full effort levels through one endpoint and none
+    through another. An old session still displaying the selector is the
+    pre-latch snapshot replayed (and is NOT actually live there). Real fix
+    is model/gateway-side (a model that supports thinking-level switching,
+    or the platform tolerating `output_config.effort`);
+    `CLAUDE_CODE_ALWAYS_ENABLE_EFFORT=1` re-shows the selector but cannot
+    make a rejecting gateway honor it (and the latch outranks the env in
+    the catalog check anyway).
 - Dangerous modes (id ∈ {bypassPermissions, full-access, auto}) confirm via
   `window.confirm` first — same pattern as MachineDetail's actions.
 - Switch errors surface as toasts; state settles only through
