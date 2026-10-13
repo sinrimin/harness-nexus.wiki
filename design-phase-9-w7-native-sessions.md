@@ -369,3 +369,77 @@ Verification: `apps/web` gained vitest (the `"test"` placeholder is now
 real); `src/components/chat/fold.test.ts` replays the exact dumped sequence
 plus empty-block, with-markers, and resync-idempotence cases — and was
 confirmed to fail against the pre-fix fold.
+
+## #46 addendum (2026-10-13): dsh 0.2.x — session-log v4, NO back-compat
+
+> Status: **SHIPPED on `feat/46-dsh-0.2`**. User directive (verbatim intent):
+> dsh 迭代很快，不做兼容，只按最新的来；不在兼容范围内的客户端不连接（提示升级）。
+> Ground truth is now **dsh 0.2.0-rc.2** (npm latest at the time), replacing
+> 0.1.2-rc.1 everywhere in this doc.
+
+**What moved upstream** (source-diffed 0.1.2-rc.1 → 0.2.0-rc.2; the first
+release after our old ground truth, 0.1.3-alpha, already carried all of it):
+
+1. The session log is **generation-versioned**: `session.jsonl.zstd` (v0) →
+   current **v4** `session.v4.jsonl.zstd`. dsh keeps historical generations
+   byte-identical and publishes the successor alongside; its own reader picks
+   the numerically highest generation. Since v3 every physical row is ONE
+   durable event (`{type, seq, time, data}` envelope unchanged) — the v0
+   packed `text-chunks`/`reasoning-chunks` rows and per-token
+   `assistant/chunk` events are GONE (their decoders live only in the frozen
+   v0/v1 readers).
+2. Token deltas left the session event bus: they ride agent-scoped
+   **`agent/assistant-stream` frames** (`AssistantStreamFrame`
+   start/chunk/end; see the W7.1 addendum). Settlement rows
+   (`assistant/message` / `assistant/attempt`) now embed the exact timed
+   `stream[]`; `assistant/attempt` is a settlement-only row for failed /
+   retried / cancelled attempts that committed no surface message.
+3. `tool/result.data.message` flattened: `role:'tool'`, flat
+   `content: ContentBlock[]` (`text`/`reasoning`/`image`/`tool-call`/…),
+   `toolCallId`/`isError` on the message. `source.callId` survives (kept as
+   the id fallback).
+4. `turn/end` reason `cancelled` → `aborted`.
+5. Unchanged: the header row (`type:'session'` + `cwd`/`createdAt`/
+   `delegationDepth`/`parentSession`, now also `version`/`id`/`isSeeded`),
+   `agent/inbox/spliced` (user turns), `session/title` (`data.title`),
+   `request/header` (pinned model at `header.config.model`), the
+   `~/.dsh/sessions/<slug>/<id>/` layout, the zstd frame-per-write-batch
+   physics, Node engines.
+
+**Decision — no back-compat**: the daemon reads ONLY the current generation
+(`SUPPORTED_SESSION_GENERATION = 4`). A pre-v4-only session directory reads
+as ABSENT (never a partial/guessed parse). This is safe because out-of-range
+dsh clients are refused at connect time anyway (see
+`design-dsh-client-version-gate.md` — the floor is exactly 0.2.0-rc.2), so a
+daemon can only ever meet logs from a client it admitted.
+
+**Reader changes** (`cli/src/daemon/dsh-sessions.ts`):
+
+- `currentSessionLog(dir, readdir)` — generation-aware discovery: highest
+  canonical `session.vN.jsonl.zstd` wins; below the floor → null; a session
+  dir with no log yet returns the expected CURRENT name (a lazily
+  materialized new session's tail can poll for the file's arrival).
+  `findTranscript` and the resume-history reader both ride it.
+- `createDshLiveMapper()` is now an OBJECT with two arms: `.event(row)`
+  (settlement/tool rows — `assistant/message` emits usage always and the
+  complete blocks UNLESS the tap's frame arm already streamed that
+  `turn:step`; `assistant/attempt` maps to nothing) and `.frame(frame)`
+  (`start` records attemptId → turn:step; `chunk` text/reasoning deltas map
+  and mark the step streamed; everything else maps to nothing). The
+  `turn:step` dedup key moved from row data to the frame's start record.
+- `toolResultEvent` reads the flat v4 message (with the `source.callId`
+  fallback); history items ride `assistant/message.data.usage` for usage and
+  map `aborted` → `turn_result{stopReason:'cancelled'}`.
+- The transcript TAIL is now settlement-granularity by nature (token deltas
+  are process-local frames that never reach the file) — the tap is the only
+  token-granular source, exactly as W7.1 intended.
+
+**Verification**: cli suite 297/297 (rewritten v4 fixtures in
+`dsh-sessions.test.ts` — generation discovery, flat tool results, frame
+mapper, abort; the two W7 chat integration tests rewritten to v4 rows); repo
+`pnpm -r typecheck` + all four package suites green; `pnpm format`.
+
+**Rig consequence**: the demo rig's dsh was pinned to `0.1.2-rc.1` via a
+harness pin job — BELOW the new floor, so chat there is refused until an
+upgrade job lands `@deepseek-ai/dsh@latest` (the gate's hint names exactly
+that). `docs/dev/test-rig.md` carries the local note.

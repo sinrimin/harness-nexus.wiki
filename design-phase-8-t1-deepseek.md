@@ -2,7 +2,17 @@
 
 > Status: **implemented** (branch `phase-8-t1-deepseek`). Research:
 > `research-phase-8-t1-deepseek-harness.md` (ground truth: dsh
-> `v0.1.2-rc.1`). Verification: CLI 26/26 (11 new adapter tests — frontmatter
+> `v0.1.2-rc.1`). **Ground-truth update (#46, 2026-10-13):** the integration
+> moved to dsh **0.2.0-rc.2** with NO back-compat — the session-log reader,
+> the event tap and the connect gate all target the latest line only; see
+> `design-phase-9-w7-native-sessions.md` § #46 addendum,
+> `design-phase-9-w7.1-dsh-event-tap.md` § #46 addendum, and
+> `design-dsh-client-version-gate.md`. The install/scanner surfaces below
+> (`~/.dsh/skills` frontmatter, `cordis.patch.yml` insert rows,
+> `@deepseek-ai/dsh-mcp-client`, the ACP profile + settings.yaml route) were
+> source-diffed 0.1.2-rc.1 → 0.2.0-rc.2 and verified UNCHANGED; the T1 ACP
+> row (`acp/adapters.ts`) now carries `minVersion: '0.2.0-rc.2'`, which the
+> daemon's version gate enforces before every spawn. Verification: CLI 26/26 (11 new adapter tests — frontmatter
 > synthesis, per-profile managed-region replace-idempotence, long-slug cap,
 > skipped kinds, outDir override), scanner cases in `inventory.test.ts`
 > (bundles→skill / flat→command split, platform vs local MCP origins, stdio +

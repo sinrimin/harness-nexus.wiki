@@ -244,3 +244,34 @@ deltas (>=4)` saw 3 batches, the known tail batch-count variance the W7
 - The write-behind window + 250ms poll interval are gone on the tap path,
   exactly as §Problem predicted. Leak scan (`/proc/*/cmdline` for
   `dsh --profile acp`) after 8 channel openings across both runs: **zero**.
+
+## #46 addendum (2026-10-13): tap v2 — the `agent/assistant-stream` frame arm
+
+> dsh ≥0.1.3 moved per-token deltas OFF the session event bus (see the W7
+> #46 addendum: the bus keeps settlement rows only). The tap as shipped
+> would handshake fine but stream nothing token-grained. Tap v2 subscribes
+> the SECOND bus and forwards frames; the shipped plugin asset is version-
+> agnostic (both subscriptions coexist — an older dsh simply never emits
+> `agent/assistant-stream`).
+
+**Plugin** (`daemon/dsh-tap/index.mjs`): a second `ctx.on('agent/assistant-
+stream', ({agent, frame}) => …)` writes `{"type":"frame","sessionId":
+agent.session.id,"frame":frame}` lines next to the `event` lines. Same
+constraints as before (never touch stdio, swallow errors, bounded reconnects;
+`ctx.effect` disposes both subscriptions).
+
+**Listener** (`dsh-tap-listener.ts`): `TapListenerEvents.onFrame?` — a new
+`frame` line type, same sessionId filtering contract.
+
+**Daemon** (`chat.ts`): the per-session tap binds THREE callbacks now —
+`onEvent` (turn/end arms the settle signal; settlement/tool rows through
+`mapper.event()`), `onFrame` (deltas through `mapper.frame()`), `onLoss`.
+The frame arm's `start` record supplies the `turn:step` that the settlement
+arm's dedup keys on (chunk frames carry only the attemptId — the mapper
+keeps attemptId → turn:step internally, so chat.ts stays stateless about it).
+
+**Fixture**: `FIXTURE_TAP_SPEAKER=1` now speaks frames (start + text-delta
+chunks, incl. a SUBAGENT-session frame the daemon must filter), then the
+streamed-step commit + bus `turn/end` as before — the W7.1 integration test's
+assertions (deltas stream, wire commits suppressed, settle gated on
+turn/end, usage rides the commit) all hold unchanged under the new protocol.
