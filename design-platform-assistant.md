@@ -1,8 +1,11 @@
 # Design: platform assistant — a server-embedded agent that operates Harness Nexus as the user
 
 > Issue #52 (depends on #50 Node floor, #51 provider model registry).
-> Status: **agreed 2026-10-14**, implementation pending. Follow-up issues:
-> tool-surface hardening, MCP+skills wiring, usage accounting/budgets.
+> Status: **M1 SHIPPED 2026-10-14** (the skeleton: data model, services,
+> pi runtime with the v1 tool groups, `assistant:*` realtime, config page +
+> Chat 端 integration — verified faux-driven + agent-browser). Follow-ups
+> (M2+, issues to open): MCP bridge + skills wiring, tool-surface
+> hardening, usage accounting/budgets, assistant tabs in the channel bar.
 
 ## 1. What it is
 
