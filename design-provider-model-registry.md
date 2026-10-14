@@ -1,8 +1,10 @@
 # Design: provider model registry — model configs live on the LlmProvider row
 
-> Issue #51. Status: **agreed 2026-10-14**, implementation pending. Prerequisite
-> for the platform assistant (#52). Supersedes the "query models at every
-> config point" UX of W10/W3.
+> Issue #51. Status: **SHIPPED 2026-10-14** (migration v19; query-models
+> demoted to the provider-dialog seeder; runtime-config form cut over
+> one-shot; applyPiConfig writes real metadata). Prerequisite for the
+> platform assistant (#52). Supersedes the "query models at every config
+> point" UX of W10/W3.
 
 ## 1. Problem
 
