@@ -275,3 +275,40 @@ chunks, incl. a SUBAGENT-session frame the daemon must filter), then the
 streamed-step commit + bus `turn/end` as before — the W7.1 integration test's
 assertions (deltas stream, wire commits suppressed, settle gated on
 turn/end, usage rides the commit) all hold unchanged under the new protocol.
+
+## #48 post-ship fix (2026-10-14): the hello window rides the START; the prewarm pool never caches tap-less boots
+
+Rig incident: a user turn rendered as ONE burst at turn end. Post-mortem
+found two coupled defects, both v4-amplified:
+
+- **v4 session logs have no intra-turn rows** — every durable row of a turn
+  (assistant/message, step/end, turn/end) flushes in the final write-behind
+  batch. The transcript tail therefore SETTLES, it does not stream: on dsh
+  0.2 the tap is the only streaming source a deepseek channel has. A tap-less
+  channel is not "degraded to W7 streaming" anymore — it has none, for its
+  whole life.
+- **The hello deadline was a fixed 3s from ARM** (pre-spawn). Slow cold boots
+  (small machines, concurrent spawns, first boot after a config push) can
+  legitimately outlive it — standalone rig measurement shows ~1.2s hello when
+  idle, but the incident's pooled spawn missed the window. On a miss the
+  PREWARM POOL published the tap-less boot anyway (`{started, tapArmed:
+  null}`), and the web's open adopted it (~310ms ready = pooled) — locking
+  the channel into no-streaming.
+
+Fix (both ends):
+
+1. `armTap` exposes `waitHello(deadlineAt)` instead of a pre-baked promise;
+   both the channel open and the pool spawn now decide `tapLive` at
+   **start-completion + grace** (`HN_TAP_HELLO_GRACE_MS`, default 2500).
+   Healthy taps say hello long before initialize resolves, so the grace is
+  paid only when the plugin is truly absent (the open is that much later,
+   committed-only). The retired constant was `TAP_HANDSHAKE_MS = 3000`.
+2. A pool boot whose tap never handshakes is **killed and dropped** — never
+   published. The next open spawns fresh with a new arm; the kill leaves its
+   ledger entry for the W11 audit like any deliberate kill.
+
+Fixture: `FIXTURE_TAP_DELAY_MS` (delayed dial — the slow-boot shape) and
+`FIXTURE_EXIT_FILE` (exit marker; the fixture exits cleanly on SIGTERM so
+'exit' handlers run). Tests: the pool drop (marker + `prewarmReady` false +
+recoverable fresh open) and the slow-hello win (dial at +4s, grace 6000 —
+past the retired 3s window, inside start+grace).
