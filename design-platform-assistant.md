@@ -24,31 +24,40 @@ loader; a server process runs neither.
 platform feature and runs in-process — per-user, per-session, no machine
 needs to be online.
 
-## 2. Identity — actor context, not tokens
+## 2. Identity — an internal actor credential, not tokens
 
-No minted JWTs. An `AsyncLocalStorage` actor context wraps each tool's
-`app.inject()` call:
+No minted JWTs, no user-visible credentials. A **boot-time random secret**
+(32 bytes, base64url, memory-only, rotated by restart) authorizes in-process
+impersonation: each tool's `app.inject()` call carries
+`x-hnx-internal-auth: <secret>` + `x-hnx-actor: <userId>`:
 
 ```ts
-// the ONLY write site, tightly wrapped
-const res = await actorContext.run({ userId: session.ownerId }, () =>
-  app.inject({ method, url, payload }));
+// the ONLY call sites, in the tool executor
+const res = await app.inject({
+  method, url, payload,
+  headers: internalActorHeaders(session.ownerId),
+});
 ```
 
 The root auth hook (`plugins/auth.ts`) gains a leading internal branch:
-actor present → fresh `findUserById` (disabled/demoted takes effect on the
-next tool call, matching the PAT path's per-request lookup) → `req.user`
-+ `req.viaAssistant = true` (audit marker); absent → the existing Bearer
-path, untouched. External requests cannot forge the context — only in-process
-code can open an ALS scope, and network-originated requests execute outside
-one. Concurrency-safe by construction (per-async-chain isolation), which
-matters because pi-agent-core executes tools in parallel.
+secret matches (`timingSafeEqual`) → fresh `findUserById(actor)` (disabled/
+demoted takes effect on the next tool call, matching the PAT path's
+per-request lookup) → `req.user` + `req.viaAssistant = true` (audit marker);
+any mismatch → the existing Bearer path, untouched. External requests cannot
+forge it — the gate is the process-held secret, not the header names (a
+network client can set the headers but not the secret).
+
+> S0 finding (research-platform-assistant.md §1): the first sketch — an
+> `AsyncLocalStorage` actor context around inject — is DEAD: light-my-request
+> dispatches outside the caller's async context, so hooks never see the store
+> (verified in bare Node). The internal-credential mechanism is the settled
+> replacement; a real loopback socket would lose ALS just the same.
 
 Why `app.inject` at all: the platform's REST surface IS the tool contract —
 schema validation, `AppError`→HTTP mapping, #36 scope rules, future tool
 catalog generation. One front door, zero duplicated authorization. (Java
-analogy: MockMvc + SecurityContextHolder.) `beforeToolCall` enforces the
-group allowlist + writes an audit row per call (`assistant_tool_calls`).
+analogy: MockMvc with a trusted test principal.) `beforeToolCall` enforces
+the group allowlist + writes an audit row per call (`assistant_tool_calls`).
 
 ## 3. Data model (all owner-only rows)
 
