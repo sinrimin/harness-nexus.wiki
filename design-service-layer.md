@@ -1,10 +1,16 @@
 # Design: service layer — principal-carrying services extracted from the route handlers
 
-> Issue #53. Status: **in progress** — slices 1–4 SHIPPED 2026-10-14 (resources,
-> skills hub, machines/inventory/agent-instances, settings/system; 238 server
-> tests green, route tests unchanged). Tail slices 5–11 pending. (User decision: full extraction —
-> "Plan B"; style consistency over incremental partial states). Blocks #52
-> (the platform assistant calls these services directly). Historical context:
+> Issue #53. Status: **SHIPPED 2026-10-14** (17 slices — the plan below's 11
+> grew to 17 when pats/workspace/status-style small surfaces got their own
+> honest treatment). Every module in `modules/*.ts` is now a thin
+> authenticate → parse → service → reply adapter, except documented realtime
+> residue (io emits, dispatch, ctl round-trips — each marked `#53 residue:`
+> with its reason, several with ordering facts pinned by tests) and
+> `status.ts`/`health.ts`/`serialize.ts` (kept whole, reasons in-file).
+> Quartet green on the Node 22.19 floor: 826 tests across the workspace,
+> every pre-existing route test byte-identical — the regression net held.
+> AGENTS.md architecture rule 7 now states the contract. Blocks #52 (the
+> platform assistant calls these services directly). Historical context:
 > the assistant's first design routed tools through `app.inject()` self-REST
 > with an internal credential — superseded by this layer.
 
