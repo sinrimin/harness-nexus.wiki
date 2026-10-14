@@ -270,3 +270,37 @@ is absent) and their place at the toolbar's left. Their dressing is the shell's 
 
 The toolbar itself is `items-end` (baseline with the send control) and wraps below `sm`.
 See `design-skin-system.md` §The control scale and §Devices.
+
+## #49 addendum (2026-10-14): the platform's DEFAULT permission mode
+
+Problem: the claude ACP wrapper (0.79.0 ≡ 0.89.x logic) always resolves an
+EXPLICIT mode at session/new (`creationOpts.permissionMode ??
+settings.permissions.defaultMode ?? default`) and the `session/new` wire
+params carry no mode field — CC 2.1.285's own headless auto default can
+never reach an ACP session, so every platform chat started in Manual (ask).
+Writing `permissions.defaultMode` into the user's `~/.claude/settings.json`
+would work (the SettingsManager hot-reloads) but mutates the user's own
+global CC config; the platform stays out of that file.
+
+Design (machine-scoped, mirrors `chatPrewarm`):
+
+- **Storage**: `machines.chat_default_mode` JSON `{'claude-code': string|null}`
+  (migration 18; NULL column on pre-feature rows). The value is the
+  adapter's OPAQUE mode id; explicit null clears it. PATCH replace-semantics.
+- **Relay**: the server stamps `defaultMode` into `chat:session.start` at
+  open (claude-code target only — the only adapter advertising permission
+  modes), exactly like `modelOptions`/`prewarm`. Absent/null = omitted.
+- **Daemon**: right after establishment and BEFORE the first config snapshot
+  emits (no default→auto flicker), it issues one `session/set_mode` — only
+  when the established session advertises the mode (honest absence = no-op;
+  an adapter refusal keeps its own resolved mode). The optimistic merge
+  updates BOTH surfaces (`modes.currentModeId` and the `mode` option's
+  `currentValue`) because the wrapper's post-set push is what usually
+  refreshes the option — a push-silent adapter would sit stale otherwise.
+- **Web**: a "Default permission mode" select on the claude-code agent card
+  (Adapter default / Manual / Accept edits / Plan / Auto; option names stay
+  English — the adapter's own wire names, same as the W9 dropdown). The W9
+  dropdown remains the mid-session switch; this only sets the INITIAL mode.
+- Rig E2E (2026-10-14): PATCH auto → open → both config surfaces arrive with
+  `auto`; cleared → omitted; raw-wrapper control probe resolves `default`
+  (proving the delta is ours, not the wrapper's).
