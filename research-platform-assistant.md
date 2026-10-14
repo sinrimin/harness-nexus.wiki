@@ -3,6 +3,13 @@
 > Status: **verified 2026-10-14** on `feat/52-platform-assistant`
 > (`packages/server/test/assistant-spike.test.ts`, offline, no network).
 > Ground truth for the seams the M1 implementation rides on.
+>
+> **Superseded by the Plan B decision (same day)**: the user chose the full
+> service-layer refactor (#53) — assistant tools call principal-carrying
+> services directly. §1 below (ALS disproven, internal credential proposed)
+> is the HISTORICAL RECORD of why in-process identity could not ride ambient
+> context or self-HTTP; the mechanism itself is no longer part of the
+> design. §2–§4 (pi-ai/pi-agent-core seams) remain current.
 
 ## 1. Identity: AsyncLocalStorage is DEAD through `app.inject()` — internal credential instead
 

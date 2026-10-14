@@ -24,40 +24,40 @@ loader; a server process runs neither.
 platform feature and runs in-process — per-user, per-session, no machine
 needs to be online.
 
-## 2. Identity — an internal actor credential, not tokens
+## 2. Identity — the actor is an explicit principal parameter (Plan B)
 
-No minted JWTs, no user-visible credentials. A **boot-time random secret**
-(32 bytes, base64url, memory-only, rotated by restart) authorizes in-process
-impersonation: each tool's `app.inject()` call carries
-`x-hnx-internal-auth: <secret>` + `x-hnx-actor: <userId>`:
+> Settled 2026-10-14 by user decision: the platform gets a full service
+> layer first (#53, `design-service-layer.md`); the assistant's tools call
+> principal-carrying services directly. Two earlier sketches are DEAD and
+> kept only as the historical record in
+> [`research-platform-assistant.md`](research-platform-assistant.md): the
+> AsyncLocalStorage context (disproven — light-my-request dispatches outside
+> the caller's async context) and the boot-time internal credential +
+> `x-hnx-actor` headers (superseded by this decision).
+
+No tokens of any kind, no self-HTTP, no auth-hook internal branch. The tool
+executor calls the service with the session owner as an explicit principal:
 
 ```ts
-// the ONLY call sites, in the tool executor
-const res = await app.inject({
-  method, url, payload,
-  headers: internalActorHeaders(session.ownerId),
+// a tool's execute(), in full
+const page = await svcResources.list({ uow }, { userId: session.ownerId, role }, {
+  kind: params.kind, q: params.q,
 });
 ```
 
-The root auth hook (`plugins/auth.ts`) gains a leading internal branch:
-secret matches (`timingSafeEqual`) → fresh `findUserById(actor)` (disabled/
-demoted takes effect on the next tool call, matching the PAT path's
-per-request lookup) → `req.user` + `req.viaAssistant = true` (audit marker);
-any mismatch → the existing Bearer path, untouched. External requests cannot
-forge it — the gate is the process-held secret, not the header names (a
-network client can set the headers but not the secret).
+The service layer is the single authorization enforcement point (#36 rules,
+404 existence-hiding) — the assistant exercises exactly the same code the
+REST door does, with zero duplication and nothing to forge. The principal's
+`role` is re-read from the DB at turn start (and on agent rebind), so
+disable/demote takes effect on the next turn. `beforeToolCall` enforces the
+group allowlist + writes an audit row per call (`assistant_tool_calls`).
 
-> S0 finding (research-platform-assistant.md §1): the first sketch — an
-> `AsyncLocalStorage` actor context around inject — is DEAD: light-my-request
-> dispatches outside the caller's async context, so hooks never see the store
-> (verified in bare Node). The internal-credential mechanism is the settled
-> replacement; a real loopback socket would lose ALS just the same.
-
-Why `app.inject` at all: the platform's REST surface IS the tool contract —
-schema validation, `AppError`→HTTP mapping, #36 scope rules, future tool
-catalog generation. One front door, zero duplicated authorization. (Java
-analogy: MockMvc with a trusted test principal.) `beforeToolCall` enforces
-the group allowlist + writes an audit row per call (`assistant_tool_calls`).
+Why services and not `app.inject()` self-REST: consistency — one door for
+authorization truth, direct typed calls instead of a mock-HTTP hop, and the
+service layer has independent value (HTTP-free unit tests, future CLI/SDK
+reuse). Java analogy: `@Service` methods taking an `Authentication`
+parameter, controllers thin — rather than calling MockMvc from production
+code.
 
 ## 3. Data model (all owner-only rows)
 
@@ -162,10 +162,12 @@ sections) — the transcript records a system note on rebind.
 
 ## 9. Verification
 
-S0 spike (before M1): pi-ai custom provider against a gateway baseUrl;
-pi-agent-core custom tools + `beforeToolCall` + event mapping; ALS context
-flowing through `app.inject()` to the auth hook; Node 22 static import
-health. Then: shared schema tests, server unit tests (fixture model stream —
-the network is never touched), inject-tool authz tests (404 hiding, admin
-gates), agent-browser acceptance over the full Chat-page path, quartet on
-the Node 22 floor before merge.
+S0 spike (done, `packages/server/test/assistant-spike.test.ts`): pi-ai
+custom provider shape against a gateway baseUrl; pi-agent-core custom tools +
+`beforeToolCall` + event mapping on the scripted `fauxProvider`; Node 22
+static import health. (The spike's identity arm — ALS vs internal credential
+— is historical; Plan B removed both.) Then: shared schema tests, service
+unit tests (scope rules without HTTP), AssistantService tests with the faux
+stream — the network is never touched — plus authz tests through the service
+seam (404 hiding, admin gates), agent-browser acceptance over the full
+Chat-page path, quartet on the Node 22 floor before merge.
