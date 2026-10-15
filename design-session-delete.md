@@ -78,6 +78,10 @@ STRICTER (close-first, below) as a product rule.
   slop-locked axis (vertical scrolls never fight it), rubber-band at reveal
   +24px, half-width snap. The moving layer is opaque (`bg-background`) so
   the destructive reveal (w-[72px], `bg-destructive`) is hidden until swiped.
+  The reveal is inset **2px vertically** — rows carry fractional heights and
+  WebKit rounds an `inset-y-0` absolute layer and the in-flow cover
+  differently, which peeked a 1px red sliver below fractionally-unlucky rows
+  on iOS (post-ship fix, not reproducible in Chromium).
 - `components/chat/session-row.tsx` — the shared affordance shell: desktop
   hover trash (`opacity-0 → group-hover/row:opacity-100`, also
   focus-visible) + the phone SwipeRow lane (`md:hidden`); `onDelete ===
