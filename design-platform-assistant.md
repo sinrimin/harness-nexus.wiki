@@ -183,3 +183,22 @@ unit tests (scope rules without HTTP), AssistantService tests with the faux
 stream — the network is never touched — plus authz tests through the service
 seam (404 hiding, admin gates), agent-browser acceptance over the full
 Chat-page path, quartet on the Node 22 floor before merge.
+
+## Post-ship: #54 — lazy session rows + the rich welcome (2026-10-15)
+
+Two review-driven changes:
+
+- **Lazy persistence.** `assistant:session.open` (no rejoinId) no longer
+  writes a session row — the fresh open lives only as an in-memory live
+  channel (`LiveChannel.pending`). `startTurn` saves the pending row at the
+  FIRST message (the queue-flush path included), so an open-then-abandon
+  conversation leaves nothing behind a refresh. The snapshot
+  (`snapshotFor`) hides legacy empty rows (`lastMessageAt === null` and no
+  live channel) — pre-#54 empties can no longer be created. Tests:
+  `packages/server/test/assistant-lifecycle.test.ts` (3).
+- **Rich welcome (`WelcomePane`).** With no session open, BOTH chat pages
+  (machine agent + assistant) render a big greeting, the new-session
+  action, and the most recent sessions as a vertical card list (title /
+  workspace cwd for client agents / relative time) — desktop ~5 cards,
+  phones ~3 (excess hidden below md). The sender stays HIDDEN in the
+  welcome state; the button and cards are the only entries.
