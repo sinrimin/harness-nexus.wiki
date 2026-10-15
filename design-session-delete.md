@@ -119,10 +119,16 @@ STRICTER (close-first, below) as a product rule.
   a required key), so its degradation toast was not exercised live (covered
   by unit test).
 
-## Phase B (open, filed in #55)
+## Phase B (shipped 2026-10-15) — codex rides the CLI's own `codex delete`
 
-codex deletion: shell out to `codex delete <uuid|name>` on the machine (the
-CLI's own path cleans the session index + SQLite state + reference graph).
-Rig-verify the ACP sessionId ↔ `codex delete` argument mapping first; or wait
-for codex-acp to implement `session/delete` (the caps gate lights it up
-unchanged).
+Rig recon (codex-cli 0.154.0): `codex delete --force <SESSION>` accepts the
+session UUID (exactly what the ACP sessionId is — the rollout filename uuid),
+requires `--force` headless ("cannot confirm session deletion without an
+interactive terminal"), and is NOT idempotent (a repeat exits 1 "failed to
+delete session"). The daemon arm therefore uses the ROLLOUT FILE as its
+truth: absent = already gone = success without spawning the CLI; a nonzero
+exit still counts when the file verifiably went away (a race settled in our
+favor). `findCodexRollout` (exported) scans `~/.codex/sessions/<Y>/<M>/<D>`
+for a filename containing the id. When codex-acp eventually implements
+`session/delete`, the CLI path stays — it is the vendor's own cleanup
+(rollout + session index + SQLite state together), equally correct.
