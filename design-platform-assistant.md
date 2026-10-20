@@ -202,3 +202,58 @@ Two review-driven changes:
   workspace cwd for client agents / relative time) — desktop ~5 cards,
   phones ~3 (excess hidden below md). The sender stays HIDDEN in the
   welcome state; the button and cards are the only entries.
+
+## Post-ship: #58 — cross-provider model select, image attach (2026-10-16)
+
+Four findings from the #56 verification pass, fixed together:
+
+- **The model select spans providers (grouped).** The config's
+  provider+model were meant to be DEFAULTS, but the channel was locked to
+  the config's provider — same-named models on different providers could
+  not be switched in-session. Now `sessionConfigEvent` lists EVERY provider
+  visible to the owner (personal own + global, the #36 set) grouped by
+  provider name; the option value is the opaque compound
+  `providerId/modelId` (base64url ids carry no `/`); a bare legacy id
+  resolves against the channel's current provider. The channel carries
+  `providerId` alongside `modelId` (`LiveChannel`), an agent rebind resets
+  BOTH to the new config's defaults, `config.set` re-validates #36 scoping
+  (a stranger's personal provider is refused even when spelled out), and
+  the runner resolves the turn against the channel's provider
+  (`input.providerId ?? config.providerId`). The closed select shows just
+  the model name (ConfigSelect renders the item's `name`).
+- **Image attach is wired, gated by the registry's `vision` flag.** The
+  server was image-capable end to end (PromptBlock images → pi content →
+  history replay); the page stubbed `imageSupported={false}`. The 端's
+  composer now rides the 9 W9 B path (browser downscale ≤1568px WebP/JPEG,
+  GIF passthrough, ≤4 images / ≤6MB per turn) through paste / drop / the
+  + menu; the + menu's file-reference item is hidden (no workspace on the
+  assistant 端 — `filePickerAvailable={false}`). The gate derives from the
+  CURRENT model entry's `vision` flag (page fetches the provider registry
+  once; the compound model value locates the entry; switching models
+  re-derives on the next config push). Unknown/absent = gated off.
+- **Model-context image policy (`IMAGE_CONTEXT_TURNS = 3`).** Persisted
+  user rows keep their image blocks verbatim (the transcript replays them —
+  the UI never degrades), but the LLM-facing rebuild
+  (`rowsToPiMessages`/`promptBlocksToPiContent`) strips to
+  `[image omitted]`: EVERY image when the resolved model entry lacks
+  `vision` (a mid-session switch to a non-vision model must not feed blocks
+  the wire would reject — rig-verified: the follow-up answered "看不到" and
+  the reasoning said "the image was omitted"), and images older than the 3
+  most recent user turns even for vision models (re-uploading all history
+  images every turn bloats the input bill and provider per-request image
+  caps — the Claude Code precedent). Switching back to a vision model
+  restores the images for free (rows are untouched).
+- **Escape swallow for raw combobox listboxes.** Radix's DismissableLayer
+  listens on document CAPTURE — an input-level preventDefault can never
+  arrive in time, so Escape over an open TagCombobox / model-id listbox
+  closed the whole FormDialog. Fix: the listbox marks itself
+  `data-swallow-escape`, and `FormDialog`'s `onEscapeKeyDown` vetoes the
+  dismiss while any such listbox exists (the listbox's own handler closes
+  it). Found by agent-browser during acceptance; unit tests can't see it.
+
+Verification: server 350 (new: cross-provider select + #36 refusal + legacy
+bare id; image policy ×4), web 107; agent-browser over the live rig
+(`tui-verify`): grouped same-name switch accepted server-side, image turn
+answered the image's color, vision=false grayed the menu item AND the
+follow-up ran stripped, hide-and-clear wiped stored tags on api switch
+(without saving), candidates (17) offered as dropdown-only suggestions.
