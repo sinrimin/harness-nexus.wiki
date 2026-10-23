@@ -110,6 +110,37 @@ Authorization: notes are owner-only for read/write (`#36` personal rules);
 
 Calendar/timeline views, todos, relations/rollups/formulas, block editor,
 collaboration comments, URL body fetching (third outbound HTTP surface — needs
-its own allowlist/TTL design), vector search + context injection (summary-first
-injection later rides the same substrate), MCP native tools, public-note
-"save a copy".
+its own allowlist/TTL design), vector search (sqlite-vec — upgrades the
+injection's retrieval; the contract below stays), public-note "save a copy".
+
+## AI passes (chat capture, summary, revision)
+
+One-shot LLM completions over note content (`services/notes-ai.ts`): a BARE
+pi Agent — no tools, no session — built on the same provider+credential
+resolution an assistant turn uses. Default model = the owner's personal
+providers first, then global, first chat entry; none configured is an honest
+409 `NOTE_AI_NO_PROVIDER`. Endpoints: `POST /api/notes/summarize` (works on
+UNSAVED content — the capture dialog and the editor's 生成 button both seed
+from the current draft) and `POST /api/notes/:id/revise` — every OPEN
+annotation + the body goes to the model, the rewritten markdown saves as the
+NEXT immutable version (the service bumps it), and the addressed annotations
+flip to `done`; quotes the rewrite consumed surface as `lost` in the pane.
+
+## Agent surfaces (MCP namespace + assistant group + injection)
+
+The library reaches agents on three surfaces, all READ-ONLY (writes stay on
+the web/REST path), all through the same dispatcher (`mcp/notes-tools.ts`) over
+the #53 services — the principal is the PAT owner (/mcp) or the session owner
+(assistant), so owner-only reads and 404 hiding apply everywhere:
+
+1. **`/mcp` virtual namespace `notes__`** (the #80 api-tools pattern): every
+   profile session lists `notes__search` / `notes__get` / `notes__annotations`
+   alongside pooled upstreams — the caller's own read set, reads only.
+2. **Assistant `notes` tool group** (default ON for new configs):
+   `notes_search` / `notes_get` / `notes_annotations` agent tools.
+3. **`<system_context>` injection**: when the group is on, each turn's prompt
+   keyword-matches the owner's notes (ASCII words + CJK bigrams, score ≥2 on
+   title+summary+tags, top 3) and appends a marker-wrapped summaries-only
+   block to the system prompt — the v0 of the user's validated injection
+   mechanism; full bodies stay behind the `notes_get` tool, and vector
+   retrieval upgrades the matcher later without touching the contract.
