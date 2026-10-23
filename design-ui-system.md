@@ -70,6 +70,17 @@ Two devices look alike and split on one question — **does clicking do somethin
 is an enum (transport, scope, role, kind, target, trust); `Chip` is an interaction (open
 that machine's chat, pick a model, `+ add model`).
 
+**Badge dialects (#84 — one filled family).** Two kinds, one silhouette rule:
+a *wire-value* badge (a protocol token rendered as a badge — transport type, tool-group
+id, PAT scope, hook event, agent target, api kind, hub category) is
+`variant="secondary"` + `role-data-sm` (mono 11px, the Data-sm role) — unless the value is an identifier a reader may COPY, which is Well-chip material even inside a cell (tool ids, host names, session ids); an *enum* badge
+(a localized word — scope, role, kind, trust, open/closed, origin) is `default` /
+`secondary` at the Badge's own size, icon where established (`ScopeBadge` in kit is the
+one scope renderer). `outline` is retired for badges: **Badge is filled, Chip is
+bordered** — that silhouette split is what keeps a clickable model and a read-only
+scope from looking identical. Status is never a badge; it is a `Lamp` (the MCP rows'
+dot+word is `Lamp` since #84).
+
 **Numbers never lie.** A key count is always numerator/denominator (denominator dimmed)
 plus a qualifier in hint type — `2/5` and `3 offline`, not `5 agents`. The qualifier states
 facts (`1 error · 1 down`), never reassurance. A fetch that failed renders **nothing**
