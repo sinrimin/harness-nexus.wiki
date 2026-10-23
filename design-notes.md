@@ -1,0 +1,115 @@
+# Notes — capture, organize, annotate, revise (Issue #88)
+
+> Issue-driven era. Anchor: [issue #88](https://github.com/sinrimin/harness-nexus/issues/88)
+> (scope, open questions, implementation slices). Review prototypes live locally in
+> the repo's git-ignored `docs/dev/notes-feature/`; this doc is the durable design.
+
+## Context
+
+The platform grows three content services for agents on one storage substrate:
+
+| pillar | content | writer | notes |
+| --- | --- | --- | --- |
+| knowledge base | long-lived knowledge, norms, detailed facts | LLM, wiki-entry style (llm-wiki) | most complex; later |
+| **notes** | day-to-day captures: articles, AI reports, write-ups | human (promotable into the KB later) | **this design** |
+| memory | short facts | agent | prior art (mem0 et al.) underwhelming; re-research later |
+
+All three eventually surface to client agents as native tools on the aggregated
+`/mcp` endpoint and to the platform assistant via direct service calls. Notes
+ship first and deliberately exclude the other pillars.
+
+## Domain model (core)
+
+```
+Note
+  id, ownerId                     // notes are always personal-owned
+  title, summary?, contentMd      // summary is first-class: feeds + injection prefer it
+  contentVersion                  // monotonic, bumped on every content save
+  categoryId?, tags[], status, visibility, source
+  createdAt, updatedAt
+
+NoteVersion                       // immutable snapshot per (noteId, version)
+  noteId, version, contentMd, createdAt
+
+NoteAnnotation                    // "inline comment" = revision instruction for an agent
+  id, noteId, noteVersion         // pinned to the version it was drawn on
+  quote, contextPrefix, contextSuffix   // exact span + surrounding context
+  comment, state ('open'|'done'), authorId, createdAt, resolvedAt?
+
+NoteCategory                      // tree, one parent, per owner
+  id, ownerId, parentId?, name, createdAt
+```
+
+Enums (English on the wire, translated in the UI): `status: inbox | to_read |
+reading | read`, `visibility: private | public`, `source: manual | chat | url`.
+
+New ports on `UnitOfWork`: `notes` / `noteAnnotations` / `noteCategories`
+(`packages/core/src/ports/repository.ts`); drivers under
+`server/src/infra/storage/{memory,sqlite}` implement them like every other repo.
+
+### Annotation anchoring
+
+Anchors are **quote + context, pinned to an immutable version** — never raw
+character offsets (edits invalidate them) and never block ids (would require a
+block editor). When content moves vN → vN+1 (typically an AI revision), open
+annotations re-anchor by searching the quote (disambiguated by prefix/suffix);
+a span that no longer matches surfaces as `lost` rather than silently dropping.
+
+### The revision loop (the feature's payoff)
+
+AI emits a report → saved as a note → the user marks it up in one pass (inline
+annotations) → **"AI revise by annotations"** hands every open annotation
+(quote + comment) plus the note to an agent → the revision lands as vN+1, open
+annotations re-anchor or surface as lost, the annotator marks them done. This
+replaces copy-pasting snippets into a chat one by one.
+
+## API surface (REST, thin routes → service)
+
+Service `NotesService` follows the #53 contract (Fastify-free, principal
+explicit, single authorization point, 404 existence-hiding):
+
+- `GET /api/notes` — own notes; filters: category/status/tag/search/visibility; paginated.
+- `POST /api/notes` / `PATCH /api/notes/:id` (content changes bump `contentVersion`
+  and write a snapshot) / `DELETE /api/notes/:id`.
+- `GET /api/notes/square` — every user's public notes, read-only, paginated (20/page).
+- `GET /api/notes/categories` tree CRUD; `GET /api/notes/:id/annotations` +
+  annotation create/update(state)/delete.
+- Summary generation (chat capture + editor button) calls the assistant path
+  in-process; it is a convenience, not a separate authorization surface.
+
+Authorization: notes are owner-only for read/write (`#36` personal rules);
+`visibility=public` grants other users read of the note row itself (the square)
+— nothing else (no annotations, no board).
+
+## Web UI (Signal contract)
+
+- One destination `笔记` in NAV (01) — **no separate nav slot for the square**;
+  the page carries three underline tabs (ui/tabs.tsx style): `我的 | 广场 | 看板`.
+- Feed tab: card list (title/summary 2-line clamp/category/tags/status/
+  visibility/annotation count/date) + sidebar `搜索 → 目录 → 筛选` (status rows
+  and tag cloud merged in one collapsible panel; last panel stretches to the
+  feed's height). Square tab: same cards with an author line + hot-tags
+  sidebar. Board tab: four status columns, personal notes only, per-column cap.
+- Editor (create/edit shared page): card with header underline tabs
+  编辑/预览, title, mono markdown body, footer status line (format · word count ·
+  autosave); right meta panel (summary w/ AI-generate, category, tags, status,
+  visibility, source well).
+- Detail page: summary lead block, meta chips, source well, markdown body with
+  mark highlights (open = signal underline, done = muted dashed) and the
+  annotation pane; chrome actions `编辑` (outline) + `让 AI 按批注修订`
+  (**primary ink** — the system has NO signal-colored button; `--signal` is
+  never spent on controls).
+- Chat capture: `保存为笔记` on assistant replies opens a FormDialog (title,
+  AI-pregenerated editable summary, tags, category/状态/visibility row, source
+  hint) — capture stays light, full organization happens in the editor.
+- i18n en/zh for every string (`strings/notes.ts`, side-by-side objects);
+  mobile (<900px plate hides): sidebar collapses into an expandable panel,
+  board scrolls horizontally, editor meta panel moves below the body.
+
+## Out of scope (v1) and follow-ups
+
+Calendar/timeline views, todos, relations/rollups/formulas, block editor,
+collaboration comments, URL body fetching (third outbound HTTP surface — needs
+its own allowlist/TTL design), vector search + context injection (summary-first
+injection later rides the same substrate), MCP native tools, public-note
+"save a copy".
