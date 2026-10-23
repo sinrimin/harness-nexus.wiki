@@ -128,16 +128,33 @@ flip to `done`; quotes the rewrite consumed surface as `lost` in the pane.
 
 ## Agent surfaces (MCP namespace + assistant group + injection)
 
-The library reaches agents on three surfaces, all READ-ONLY (writes stay on
-the web/REST path), all through the same dispatcher (`mcp/notes-tools.ts`) over
-the #53 services — the principal is the PAT owner (/mcp) or the session owner
-(assistant), so owner-only reads and 404 hiding apply everywhere:
+The library reaches agents on three surfaces, all through the same dispatcher
+(`mcp/notes-tools.ts`) over the #53 services — the principal is the PAT owner
+(/mcp) or the session owner (assistant), so owner-only access and 404 hiding
+apply everywhere:
 
 1. **`/mcp` virtual namespace `notes__`** (the #80 api-tools pattern): every
    profile session lists `notes__search` / `notes__get` / `notes__annotations`
-   alongside pooled upstreams — the caller's own read set, reads only.
-2. **Assistant `notes` tool group** (default ON for new configs):
-   `notes_search` / `notes_get` / `notes_annotations` agent tools.
+   / `notes__create` / `notes__update` alongside pooled upstreams.
+2. **Assistant `notes` tool group** (default ON for new configs): the same
+   five tools (`notes_create` / `notes_update` ride the WRITE class — the
+   #79 approval gate prompts per call unless the session pre-authorized
+   writes).
+
+Writes are read-gated by design (client-agent write-tool lessons):
+
+- `notes__create` files agent output into the library; the source is PINNED
+  to `{kind:'agent'}` regardless of what the caller passes (visible in the
+  UI, never masquerading as a human capture).
+- `notes__update` is DIFF-FIRST: `edits: [{oldText, newText}]` hunks where
+  each `oldText` must occur EXACTLY once (0 or >1 is an error telling the
+  agent to add context or re-read — never a guess). A one-line change costs
+  one hunk, not a full-body re-emit; `contentMd` full replacement exists only
+  for whole-document rewrites. `expectVersion` is REQUIRED and must equal the
+  current `contentVersion` — a stale/missing version is refused with
+  "re-read first" (409 NOTE_VERSION_MISMATCH), so a blind write can never
+  clobber content the agent never read. Body changes ride the existing
+  version machinery (bump + immutable snapshot + quote re-anchoring).
 3. **`<system_context>` injection**: when the group is on, each turn's prompt
    keyword-matches the owner's notes (ASCII words + CJK bigrams, score ≥2 on
    title+summary+tags, top 3) and appends a marker-wrapped summaries-only
