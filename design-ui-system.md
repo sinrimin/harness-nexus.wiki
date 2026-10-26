@@ -112,7 +112,10 @@ something is wrong.
   numbers** (from a fixed registry, so hiding a group never renumbers the rack).
 - **Plate (168px, desktop only)** — brand, nav (grouped, with counts), the user block as a
   Well. The active item is tray-coloured with a 2px **ink** edge — not the accent, which is
-  reserved for the current bay.
+  reserved for the current bay. "Active" resolves through the route manifest: a detail page
+  lights its section's entry (`navRouteFor` walks the `parent` chain to the nearest
+  nav-bearing route — note/machine/chat sessions keep their menu item lit; the matched
+  route's raw id is never compared against nav ids).
 - **Chrome bar (56px)** — drawer button (phone) / breadcrumb `▸ GROUP / PAGE` / page title /
   the page's action slot / language · skin · theme. **Page identity lives in the chrome**:
   routes declare `title / sub / actions`, and no page draws its own `h1`.
