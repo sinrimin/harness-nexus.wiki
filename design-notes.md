@@ -84,12 +84,17 @@ Authorization: notes are owner-only for read/write (`#36` personal rules);
 ## Web UI (Signal contract)
 
 - One destination `笔记` in NAV (01) — **no separate nav slot for the square**;
-  the page carries three underline tabs (ui/tabs.tsx style): `我的 | 广场 | 看板`.
+  the page carries three underline tabs (ui/tabs.tsx style): `我的 | 广场 | 看板`
+  (en labels `Mine | Explore | Kanban` — "Square" is 广场's literal translation
+  and reads odd to English users; internal ids stay `mine|square|board`).
 - Feed tab: card list (title/summary 2-line clamp/category/tags/status/
   visibility/annotation count/date) + sidebar `搜索 → 目录 → 筛选` (status rows
   and tag cloud merged in one collapsible panel; last panel stretches to the
   feed's height). Square tab: same cards with an author line + hot-tags
   sidebar. Board tab: four status columns, personal notes only, per-column cap.
+  Card action menus (feed + board) carry `下载 .md` — pure client-side blob
+  download from the view's `contentMd` (`downloadNoteMarkdown` in
+  `vocabulary.ts`), no server surface.
 - Editor (create/edit shared page): card with header underline tabs
   编辑/预览, title, mono markdown body, footer status line (format · word count ·
   autosave); right meta panel (summary w/ AI-generate, category, tags, status,
@@ -98,7 +103,13 @@ Authorization: notes are owner-only for read/write (`#36` personal rules);
   mark highlights (open = signal underline, done = muted dashed) and the
   annotation pane; chrome actions `编辑` (outline) + `让 AI 按批注修订`
   (**primary ink** — the system has NO signal-colored button; `--signal` is
-  never spent on controls).
+  never spent on controls). Selection → annotation is TWO-STEP: a compact
+  toolbar pill appears at the selection (its `mousedown` is prevented, so the
+  selection — and copy — survives while it is up); clicking `批注` opens the
+  comment popover. Both popover anchors derive from the selection rect,
+  centered and clamped into the pane (a v1 box pinned `left-2` ignored the
+  selection horizontally and its autofocused textarea stole focus, breaking
+  copy).
 - Chat capture: `保存为笔记` on assistant replies opens a FormDialog (title,
   AI-pregenerated editable summary, tags, category/状态/visibility row, source
   hint) — capture stays light, full organization happens in the editor.
