@@ -109,7 +109,11 @@ Authorization: notes are owner-only for read/write (`#36` personal rules);
   comment popover. Both popover anchors derive from the selection rect,
   centered and clamped into the pane (a v1 box pinned `left-2` ignored the
   selection horizontally and its autofocused textarea stole focus, breaking
-  copy).
+  copy). Entry points: pane `mouseup` (desktop) AND a 350ms-debounced
+  document `selectionchange` (mobile long-press never fires mouseup; a
+  collapse closes only the toolbar — caret moves inside the comment textarea
+  land there too — and pane scrolls keep the draft: soft keyboards scroll
+  the pane mid-typing).
 - Chat capture: `保存为笔记` on assistant replies opens a FormDialog (title,
   AI-pregenerated editable summary, tags, category/状态/visibility row, source
   hint) — capture stays light, full organization happens in the editor.
