@@ -85,8 +85,10 @@ Authorization: notes are owner-only for read/write (`#36` personal rules);
 
 - One destination `笔记` in NAV (01) — **no separate nav slot for the square**;
   the page carries three underline tabs (ui/tabs.tsx style): `我的 | 广场 | 看板`
-  (en labels `Mine | Explore | Kanban` — "Square" is 广场's literal translation
-  and reads odd to English users; internal ids stay `mine|square|board`).
+  (en labels `Library | Explore | Kanban` — "Mine" is 我的's literal translation
+  and no English product tabs it; the personal-collection tab is "Library"
+  (YouTube's Library|Explore pair), discovery is "Explore", status columns are
+  "Kanban". Internal ids stay `mine|square|board`).
 - Feed tab: card list (title/summary 2-line clamp/category/tags/status/
   visibility/annotation count/date) + sidebar `搜索 → 目录 → 筛选` (status rows
   and tag cloud merged in one collapsible panel; last panel stretches to the
