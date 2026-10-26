@@ -155,6 +155,12 @@ fixed on the way (#82, #80 residue):
   description in lockstep with the zod schema, field names verbatim.
 - The assistant dialog's group list (a web-side copy) lacked `api-tools` —
   the group could not be enabled from the UI at all.
+- (2026-10-26 trial) Attaching a service in the dialog's picker did NOT
+  enable the `api-tools` group — the runner's per-turn gate silently ignored
+  the attached services and the assistant honestly reported the tool as
+  invisible. Checking a service (or an MCP server → the `mcp` group) now
+  auto-enables its group in the same draft update, and the picker shows a
+  warn line while services are attached but the group is off (legacy rows).
 - (#82) Rebinding the agent on a lazy (#54, un-persisted) session crashed on
   the `assistant_messages` FK and left the pending row under the old
   assistant; it now re-stamps the pending row.
