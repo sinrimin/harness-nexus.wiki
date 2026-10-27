@@ -1,7 +1,9 @@
 # Design: delegated approvals — the decision-model permission responder (#92)
 
 > Issue [#92](https://github.com/sinrimin/harness-nexus/issues/92). Agreed
-> 2026-10-27. **Status: designed** — implementation not started. Related:
+> 2026-10-27. **Status: implemented** on `feat/92-delegated-approvals` (branched
+> off the then-unmerged `feat/88-notes` — merge #88 first, then this branch;
+> it already contains those commits). Not yet merged/pushed. Related:
 > #49 (default permission modes), 9 W9 (sender controls), 9 W10 / #51
 > (provider + model registry), #79 (assistant permission modes — the
 > in-repo precedent for a session-level permission policy), 9 W14.1
@@ -290,3 +292,26 @@ attribution). A queryable machine-page audit view is a follow-up.
   separate knobs — single value first, split when field data asks for it.
 - Session override lives in live-session state only (a daemon disconnect ends
   the session anyway) — confirm acceptable at review.
+
+## Verification (2026-10-27)
+
+- **Unit**: `server/test/approvals-gate.test.ts` (10 cases, fake SystemOne) —
+  floor-before-model, `*_once`-only questions, claude denies WITH the wired
+  reason while opencode/hermes ESCALATE a model deny, low-coverage escalation,
+  human-race arbitration, http-base fail-closed, `setApprovals` guards.
+  `cli/test/adapter-provision.test.ts` applies the two dist patches against
+  the REAL 0.93.0 `effects.js` excerpts (vendored) — anchor drift fails
+  loudly. Full quartet green (138+121+333+488 tests); `ui-snap` within
+  tolerance.
+- **E2E** (non-docker rig §5c.3: memory server + real daemon + stub
+  `acp-agent.mjs`): the machine default settled all the way into the sender
+  (switch checked + `rig-decision/decision-model-preview` provenance);
+  OFF is immediate, ON rides the ConfirmDialog (APPROVALS/delegated impact);
+  `ask-permission` → floor hit (`fixture` never-allow) → the card settled
+  instantly with `1 handled · delegated 1 · allowed 0 · denied 1` and the
+  stub received the reject. Screenshots: `popover-open.png`,
+  `confirm-dialog.png`, `floor-deny.png` (rig box `/tmp/rig92/`).
+- **Found during E2E** (fixed + regression-tested): the stub's option set
+  (`allow_always` + `reject_once`) exposed an eligibility bug — without an
+  `allow_once` the gate must ESCALATE, never treat a persistent allow or a
+  bare reject as an answer.
