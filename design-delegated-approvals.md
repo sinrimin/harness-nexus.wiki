@@ -174,16 +174,27 @@ Lives in `realtime/chat.ts` `onStream`, on `permission_request`:
 Elicitations (9 W14.1) are NOT covered, on principle: they are knowledge
 questions, not risk gates — a decision model has no business answering them.
 
-## Denial semantics — reason taxonomy + the model-facing correction note
+## Denial semantics — reason taxonomy + per-target reason channels
 
-A bare delegated deny is worse than useless: **the ACP permission response
-cannot carry a reason** (`PermissionOutcome = selected(optionId) | cancelled`,
-`agent-connection.ts`), and the PINNED claude adapter hardcodes every
-`reject_once` into `"User refused permission to run tool"` /
-`decisionClassification: "user_reject"` (`claude-agent-acp` `dist/permissions/
-effects.js` `deny()`) — the model is TOLD the user refused, which triggers
-exactly the "end the turn and ask the user" behavior delegated exists to
-absorb, while the user is away. Two-layer answer:
+A bare delegated deny is worse than useless: the ACP permission response
+carries no reason field (`PermissionOutcome = selected(optionId) | cancelled`),
+and every adapter we support maps `reject_once` to a canned, misleading
+denial — claude-agent-acp (0.93.0 through 0.97.0) hardcodes
+`"User refused permission to run tool"` + `user_reject`, so the model is TOLD
+the user refused, which triggers exactly the "end the turn and ask the user"
+behavior delegated exists to absorb, while the owner is away.
+
+**Ground truth per target (source-verified 2026-10-27):**
+
+| target | reason channel? | why | patchable? |
+| ------ | --------------- | --- | ---------- |
+| claude-code | **yes, via `_meta.denyMessage`** | the ACP `RequestPermissionResponse` carries a first-party `_meta` extension slot (SDK zod keeps it), and CC SDK's `canUseTool` deny HAS a `message` field (the TUI's reject-with-feedback path) — the adapter just never wires them | **yes** — JS, pinned provision, the #2 dist-patch mechanism |
+| codex | no | `RequestPermissionOutcome -> ReviewDecision::Abort`, no message field; Rust binary (the npm pkg is a launcher) | no |
+| opencode | no | `selectedReply` maps to `once\|always\|reject` only; core `permission.reply` takes no reason | no |
+| dsh | no | standard optionId semantics, no reason field | no |
+| pi | n/a | no ACP permission requests at all (RPC facade; #79 owns its policy) | -- |
+
+Design:
 
 1. **Reason taxonomy (our wire/UI/audit)** — `permission_resolved.delegated`
    carries `denial: { reason, note? }` with a small enum legible to humans
@@ -191,15 +202,28 @@ absorb, while the user is away. Two-layer answer:
    request does not cover this call) · `destructive` · `sensitive`
    (credentials/secret-shaped) · `risky` · `other`; `note` is the model's
    one-liner, clamped ~200 chars. Rendered on the settled line + audit.
-2. **Model-facing correction (next-turn input, NOT the permission channel)**
-   — after a delegated deny the platform injects a signed note as the next
-   prompt, riding the #10 queue lane (busy→idle flush) — timing lands exactly
-   when the agent ended its turn asking: `[平台代审] …被拒绝：原因
-   <enum>(note)。这不是用户手动拒绝；由决策模型 <provider/model> 判定
-   （置信度 0.9x）。请调整做法或等待用户。` Platform-authored from the enum
-   + clamped note (never agent-controlled text). Machine flag `denyNote`
-   (default ON); a full queue (QUEUE_FULL) drops the note — the audit entry
-   keeps the reason. Precedent: #68's modelVisible transcript notes.
+2. **claude-code rides the REAL channel** — the daemon answers with
+   `{ outcome: { outcome: 'selected', optionId, _meta: { denyMessage } } }`
+   (old adapters ignore the `_meta`; forward-compatible from day one). A dist
+   patch on the pinned 0.93.0 wires `denyMessage` into `deny(context,
+   message)` (parse in `permissions/response.js`, use in `effects.js`); an
+   upstream PR rides along and retires the patch (the #2 setModel playbook).
+   The message text is platform-authored: `[delegated approvals] rejected by
+   decision model (<provider>/<model>, confidence 0.9x): <reason> — <note>.
+   Adjust the approach or ask the user; this was not a manual user denial.`
+   The model receives it in the SAME turn and can self-correct — exactly the
+   TUI reject-with-feedback path.
+3. **Targets without a reason channel degrade by policy** — the MODEL's deny
+   verdict does NOT hard-deny there; it escalates to the human card (a model
+   deny is a judgment, not a certainty — an inexplicable deny just stalls the
+   session). The FLOOR still hard-denies everywhere (safety outranks
+   stalling), with the next-turn correction note as the fallback explanation:
+   a platform-authored prompt riding the #10 queue lane (busy→idle flush;
+   `denyNote` machine flag, default on; QUEUE_FULL drops it — the audit keeps
+   the reason). Precedent: #68's modelVisible transcript notes.
+4. Future adapter support (a codex `ReviewDecision` message, an opencode
+   `permission.reply` reason) plugs into the same `_meta.denyMessage` seam —
+   the capability map is one constant per target.
 
 ## Wire deltas (`packages/shared/src/realtime.ts`)
 
