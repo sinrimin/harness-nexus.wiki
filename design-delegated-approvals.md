@@ -118,6 +118,7 @@ interface ChatApprovalsSettings {
   modelId: string;                     // a models[] entry of type 'decision'
   confidenceThreshold: number;         // default 0.9
   neverAllow: string[];                // L3 floor: tool title/kind patterns
+  denyNote: boolean;                   // model-facing correction note, default true
 }
 ```
 
@@ -173,14 +174,43 @@ Lives in `realtime/chat.ts` `onStream`, on `permission_request`:
 Elicitations (9 W14.1) are NOT covered, on principle: they are knowledge
 questions, not risk gates — a decision model has no business answering them.
 
+## Denial semantics — reason taxonomy + the model-facing correction note
+
+A bare delegated deny is worse than useless: **the ACP permission response
+cannot carry a reason** (`PermissionOutcome = selected(optionId) | cancelled`,
+`agent-connection.ts`), and the PINNED claude adapter hardcodes every
+`reject_once` into `"User refused permission to run tool"` /
+`decisionClassification: "user_reject"` (`claude-agent-acp` `dist/permissions/
+effects.js` `deny()`) — the model is TOLD the user refused, which triggers
+exactly the "end the turn and ask the user" behavior delegated exists to
+absorb, while the user is away. Two-layer answer:
+
+1. **Reason taxonomy (our wire/UI/audit)** — `permission_resolved.delegated`
+   carries `denial: { reason, note? }` with a small enum legible to humans
+   AND agents: `policy` (never-allow floor hit) · `not_covered` (the user's
+   request does not cover this call) · `destructive` · `sensitive`
+   (credentials/secret-shaped) · `risky` · `other`; `note` is the model's
+   one-liner, clamped ~200 chars. Rendered on the settled line + audit.
+2. **Model-facing correction (next-turn input, NOT the permission channel)**
+   — after a delegated deny the platform injects a signed note as the next
+   prompt, riding the #10 queue lane (busy→idle flush) — timing lands exactly
+   when the agent ended its turn asking: `[平台代审] …被拒绝：原因
+   <enum>(note)。这不是用户手动拒绝；由决策模型 <provider/model> 判定
+   （置信度 0.9x）。请调整做法或等待用户。` Platform-authored from the enum
+   + clamped note (never agent-controlled text). Machine flag `denyNote`
+   (default ON); a full queue (QUEUE_FULL) drops the note — the audit entry
+   keeps the reason. Precedent: #68's modelVisible transcript notes.
+
 ## Wire deltas (`packages/shared/src/realtime.ts`)
 
 - `chatStreamEventSchema` += `permission_advisory`
   `{ requestId, lean: 'allow' | 'reject', confidence, reason? }`.
 - `permission_resolved` += optional attribution:
   `responder: 'human' | 'delegated'`, `decidedBy: 'floor' | 'model'`,
-  `delegated: { providerName, modelId, confidence }`. The `outcome` enum is
-  unchanged — `'selected'` covers both responders.
+  `delegated: { providerName, modelId, confidence, denial?:
+  { reason: 'policy'|'not_covered'|'destructive'|'sensitive'|'risky'|'other',
+  note? } }`. The `outcome` enum is unchanged — `'selected'` covers both
+  responders.
 - `session_config` += the synthesized `approvals` slice.
 
 Audit trail v1 = the event ring + daemon logbook (every resolution carries
