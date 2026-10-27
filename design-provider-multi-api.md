@@ -120,13 +120,29 @@ systemone) via JSON1; the dead `api` column is dropped. `users`: new
 `rerank` kind (slot reserved), per-kind credentials/baseUrls, OpenAI
 Decisions API adapter, org-level floors.
 
-## Verification
+## Verification (2026-10-27, all green)
 
-- server: `vitest run` 497 tests green — including new multi-wire service
-  rules, user-default-models service, gate follow-default +
-  no-machine-config cases, and the v32 migration transform test.
-- `pnpm -r typecheck`/`build` green (incl. sdk `apis` signatures +
-  `getUserDefaultModels`/`setUserDefaultModels`).
-- ui-snap + agent-browser pass: provider dialog multi-wire create, 默认模型
-  dialog, machine card follow-default, session switch via default. (filled
-  below after the pass)
+- **Quartet** on the Node 22.19 toolchain: `pnpm -r build` + `typecheck` +
+  `test` green. server 498 tests (multi-wire service rules, default-models
+  service, gate follow-default + no-machine-config, full-URL systemone path,
+  sqlite v32 transform against a hand-built v31 schema); shared 139.
+- **ui-snap**: only the `/llm-providers` desktop shots differ (the
+  redesigned list/dialog — intentional); baselines refreshed and synced
+  back. The rig's provider seeds updated to the `apis` shape (they 400
+  otherwise now).
+- **agent-browser E2E** (throwaway memory-server rig, worktree build):
+  multi-wire create dialog (3 wires + 3 per-kind models), kind-chip list
+  row, 默认模型 dialog (embedding/rerank visibly Reserved, decision slot
+  round-trips), machine 审批代答 card showing **Follow platform default** +
+  the resolved default hint, and the claude-code runtime card correctly NOT
+  offering the Bailian row (no anthropic-wire model — model-level filter).
+  Live-session delegation itself was E2E-verified under #92; #95's delta is
+  the resolution chain, covered by unit tests + the REST round-trip.
+- **docker verification stack redeployed** from the branch: the real sqlite
+  ran the v32 migration (9 provider rows transformed in place, `api` column
+  dropped, `users.default_models` added; server healthy, both containers
+  carry the new code).
+- E2E ergonomics note (not fixed — trial feedback): in the create dialog,
+  clicking a wire/model Select that sits below the fold can dismiss the
+  whole dialog (the off-view coordinate lands on Radix's overlay); newly
+  added rows should scrollIntoView on mount.
