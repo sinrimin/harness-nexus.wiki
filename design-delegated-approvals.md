@@ -279,8 +279,9 @@ attribution). A queryable machine-page audit view is a follow-up.
 
 ## Follow-ups (separate issues)
 
-- Assistant `permissionMode` gains a third value riding the same gate (#79's
-  rail is the in-repo precedent).
+- ~~Assistant `permissionMode` gains a third value riding the same gate
+  (#79's rail is the in-repo precedent).~~ Shipped 2026-10-28 — see the
+  follow-up section at the end.
 - OpenAI Decisions API adapter (second `api` flavor, no config migration).
 - Machine-page audit view; org-level floor policy; L1 mode allowlist.
 
@@ -323,5 +324,33 @@ carries the approvals view whenever a decision model RESOLVES — machine
 override OR the user's default slot — even while the responder is `manual`
 (the view carries the provenance pair). Before, only an already-delegated
 session advertised anything, which made the sender's switch unreachable on
-a manual machine (the #95 trial's 开关不可见). Nothing-resolvable sessions
-omit the slice, exactly as before.
+a manual machine (the #95 trial's 开关不可见).
+
+## 2026-10-28 follow-up — unconditional advertisement + the assistant axis
+
+Two gaps remained after the #95 trial round (`feat/95-provider-multi-api`,
+commits `4838fe7` + `a2f51c1`):
+
+1. **The switch was still invisible on the deployed stack.** The web's only
+   approvals source was the daemon-synthesized `session_config`, and the
+   docker machine runs CLI `0.1.0-alpha.8` (pre-#92) — it never synthesized
+   the field, even with a resolvable user default. The SERVER now pushes the
+   slice itself at ready, reattach, and every flip (`pushApprovalsConfig`),
+   and it advertises UNCONDITIONALLY: a nothing-resolvable session still
+   carries `{ responder: 'manual' }`. The sender renders the control with the
+   switch DISABLED plus a "Configure on Providers" link, so the capability is
+   discoverable instead of hidden. Delegation itself still requires a
+   resolvable model.
+2. **The platform assistant had no approvals axis.** Its permission cards
+   (M3 write gates) now ride the documented third `permissionMode` value —
+   `delegated`. Writes/META still surface the card; the shared gate answers
+   beside it (first responder wins), low confidence leaves the card with an
+   advisory, and a delegated denial hands the runner a model-readable reason.
+   The decision core moved to `server/src/realtime/approvals-gate.ts` so the
+   machine chat and assistant axes cannot drift. SQLite round-trips the value
+   on configs and sessions.
+
+Verified: Node 22.19 quartet + 509 server tests; agent-browser on the docker
+stack (tui-verify: three-option write policy → delegated confirm → applied)
+and on the §5c.3 rig (machine session: Permissions control visible; switch
+enabled with provenance; off → disabled + provider link).
