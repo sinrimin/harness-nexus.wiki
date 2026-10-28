@@ -387,3 +387,28 @@ trip returned `leans allow (0.86)` → advisory beside the human card (below
 the 0.9 allow threshold), the popover names
 `bailian-decision/decision-model-preview`, and the human's Allow executed
 the tool with the delegated settled line.
+
+## Amendment 2026-10-28 (night): the decision model sees the arguments now
+
+Trial report: a platform-assistant research turn calling the `ds-web`
+web_search api-tool scored **0.16** (advisory). Two causes, both fixed in
+6842e7b:
+
+1. **Arguments never traveled.** The gate's `covered` question judges "tool
+   and arguments", but the payload carried only the tool title/kind — the
+   assistant seam held full `args` and the chat wire view held `rawInput`,
+   and both dropped them. `toolCall.input` now carries a compact JSON of
+   the arguments, bounded at 2,000 chars inside the gate; the never-allow
+   floor also matches title+input (an arguments-only pattern could never
+   fire before).
+2. **The assistant axis's prompt window was empty on a first message.** The
+   seam read `rowsBefore` — the snapshot from BEFORE the user's prompt was
+   appended — so the decision model saw no user prompt at all for that
+   turn. The current turn's prompt is now synthesized into the window.
+
+Live re-test (same decision model, same class of call): **0.16 → 0.87** —
+still under the 0.9 default allow threshold, so it advisories beside the
+card. Threshold notes: the MACHINE axis exposes
+`chatApprovals.confidenceThreshold`; the ASSISTANT axis has no knob yet
+(follow-up if decision-model-preview's calibration makes 0.9 unreachable
+in practice).
