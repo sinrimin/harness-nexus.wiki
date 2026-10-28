@@ -412,3 +412,19 @@ card. Threshold notes: the MACHINE axis exposes
 `chatApprovals.confidenceThreshold`; the ASSISTANT axis has no knob yet
 (follow-up if decision-model-preview's calibration makes 0.9 unreachable
 in practice).
+
+## Amendment 2026-10-28 (late): the tool's own description rides along
+
+`state.toolCall.description` (≤1,000 chars) now carries the tool's own
+description on the ASSISTANT axis — the runner hands the seam the same
+text the model sees, including the dynamically built api-tools (whose
+fallback description names method+path+params). An `api__x__y` name need
+not speak for itself anymore (8853546).
+
+Machine axis: ACP permission requests carry no tool description, so there
+is nothing to add — the claude adapter's titles are self-descriptive and
+the arguments travel via rawInput. Live verification of that chain on
+survey-box: the same Manual-mode touch scenario that scored 0.86
+(advisory) before the input channel now AUTO-ALLOWED (`delegated 1 ·
+allowed 1`) and executed — the decision model clears the 0.9 threshold
+once it can actually see the command.
