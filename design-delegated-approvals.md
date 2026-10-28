@@ -357,3 +357,33 @@ agent-browser on the deployed docker stack against the real alpha.8 session
 `bailian-decision/decision-model-preview`), the assistant's three-option
 write policy → delegated confirm → applied, and the §5c.3 rig (switch off →
 disabled + provider link).
+
+## Amendment 2026-10-28 (evening): two live defects from the trial
+
+1. **Decision model "never took effect" (both axes).** Root cause: the
+   provider row pasted Bailian's full endpoint as `baseUrl`
+   (`…/compatible-mode/v1/systemone`) and `providerEndpointUrl` appended the
+   default path again → `…/systemone/systemone` → HTTP 400 on every gate
+   call → fail-closed escalation (server log: `decision model HTTP 400`).
+   Fixed in shared: a baseUrl ending with the wire's effective path IS the
+   endpoint (2a00db5). The `/v1/systemone` path shape in the issue text was
+   a mislabel — the default path is `/systemone` and systemone has NO
+   default base; either a bare base + default path or a verbatim full
+   endpoint works now.
+2. **Stop during a pending permission read as one denial.** Reproduced live
+   on survey-box: the daemon answered the card 'cancelled' before
+   `session/cancel`; the CC SDK treated the abort as a failed tool and kept
+   the turn going, so repeated Stops just denied tool after tool. Fixed
+   (dcf8da7): daemon sends `session/cancel` FIRST, handles `$/cancel_request`
+   (settle + answer the withdrawn card), the server clears its permission
+   watchdog on daemon-side settlements, and adapter patch #3 shortens the
+   force-cancel floor to 1.5s when user inputs are open at cancel time
+   (the turn is at a permission boundary there — not the wedged case the
+   30s ceiling exists for). E2E: 3-command task, one Stop → both queued
+   tools aborted, zero files created, turn settled in ~2s.
+
+Also verified end-to-end after the URL fix: the gate's real Bailian round
+trip returned `leans allow (0.86)` → advisory beside the human card (below
+the 0.9 allow threshold), the popover names
+`bailian-decision/decision-model-preview`, and the human's Allow executed
+the tool with the delegated settled line.
