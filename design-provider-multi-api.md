@@ -146,3 +146,21 @@ Decisions API adapter, org-level floors.
   clicking a wire/model Select that sits below the fold can dismiss the
   whole dialog (the off-view coordinate lands on Radix's overlay); newly
   added rows should scrollIntoView on mount.
+
+## Trial-fix round (2026-10-28, commit c183dc1)
+
+- **The switch was unreachable** (开关不可见): open() advertised the approvals
+  slice only when the responder was already `delegated` — a manual machine
+  (or none) with a user default set never sent the capability, so the
+  sender's switch could never render. The start payload now carries the view
+  whenever a decision model RESOLVES (manual + provenance included);
+  browser-verified end-to-end (switch visible → confirm → `Manual · delegated`).
+- **Global vertical scrollbar**: mermaid parks a `.mermaidTooltip` div on
+  `<body>` at ~100vh at render time; in the SPA it survives route changes
+  and overflows the document on every page/skin. Pruned after bind + on
+  unmount, with a base-CSS kill-switch (`#mermaidTooltip, .mermaidTooltip
+  { display: none }`).
+- Rig lesson: restarting the API server mid-test orphaned daemon-side
+  adapters that jammed the per-target prewarm pool — later opens stalled
+  pre-ready until the zombies were reaped. Not a product bug, but the
+  daemon could grow a stuck-adapter timeout (follow-up).

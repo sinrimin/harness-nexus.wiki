@@ -315,3 +315,13 @@ attribution). A queryable machine-page audit view is a follow-up.
   (`allow_always` + `reject_once`) exposed an eligibility bug — without an
   `allow_once` the gate must ESCALATE, never treat a persistent allow or a
   bare reject as an answer.
+
+## #95 amendment — the capability is advertised at open
+
+`chat:session.start` (and the synthesized `session_config` slice) now
+carries the approvals view whenever a decision model RESOLVES — machine
+override OR the user's default slot — even while the responder is `manual`
+(the view carries the provenance pair). Before, only an already-delegated
+session advertised anything, which made the sender's switch unreachable on
+a manual machine (the #95 trial's 开关不可见). Nothing-resolvable sessions
+omit the slice, exactly as before.
