@@ -428,3 +428,33 @@ survey-box: the same Manual-mode touch scenario that scored 0.86
 (advisory) before the input channel now AUTO-ALLOWED (`delegated 1 ·
 allowed 1`) and executed — the decision model clears the 0.9 threshold
 once it can actually see the command.
+
+## Amendment 2026-10-28 (final): stop-during-execution + the score picture
+
+The first stop fix covered only the permission-PENDING window. The
+re-test (CC video keyframe extraction) stopped while tools EXECUTED: the
+ACP interrupt cannot kill a running subprocess (a sleep-40 ran to natural
+completion 20s+ after Stop), and the adapter's force-settle floor did not
+reach that turn shape (9185d1a):
+
+- the cancel-floor dist patch is now ONE idempotent patch — 1.5s with a
+  user input open, 5s otherwise (was the 30s wedged ceiling);
+- the daemon adds a force-settle: 6s after a cancel, if the turn is still
+  busy, it emits turn_result(cancelled) and drops the orphan turn's
+  further updates. The session STAYS busy so the next prompt parks in the
+  #10 server queue; the orphan's eventual resolution emits idle and the
+  queue flushes onto a clean turn. E2E: Stop at t+8s of a sleep-40 →
+  settled +6.2s, tool row '14.2s · cancelled', no orphan output, queued
+  follow-up flushed and answered cleanly.
+
+Score calibration (all with the full payload — prompts, args, tool
+description): simple exact commands (touch/sleep) auto-allow (≥0.9); a
+web_search scored 0.87; an ffmpeg generation+extraction command that
+EXACTLY matched the ask scored **0.40** — the observed "video session
+≤0.5" is decision-model-preview's honest pick-confidence on multi-step
+commands, not missing context. With the default 0.9 threshold such work
+always advisories; machines can lower
+`chatApprovals.confidenceThreshold` (the assistant axis has no knob yet —
+open follow-up). Also noted: a SECOND daemon had taken the ctl socket
+mid-afternoon (sessions dropped wholesale) — one daemon per machine;
+`daemon.lock` does not guard this path.
