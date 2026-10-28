@@ -252,7 +252,7 @@ attribution). A queryable machine-page audit view is a follow-up.
   disabling needs none. A provenance line ("answered by `<provider>/<model>`")
   and, when the current mode ∈ `DANGEROUS_MODES`, a muted coupling hint
   ("this mode rarely asks; delegated will engage less").
-- Button state: mode name + a muted `· 代审` chip (kit `Chip`, NOT `--signal`
+- Button state: mode name + a muted `· delegated` chip (kit `Chip`, NOT `--signal`
   — a working state is not a live state); on phone (icon form) a dot on the
   shield icon carried by `data-state` (the `Lamp`/`StateSignal` device).
 - Card: the advisory line when escalated. Settled line upgrades to
@@ -324,12 +324,12 @@ carries the approvals view whenever a decision model RESOLVES — machine
 override OR the user's default slot — even while the responder is `manual`
 (the view carries the provenance pair). Before, only an already-delegated
 session advertised anything, which made the sender's switch unreachable on
-a manual machine (the #95 trial's 开关不可见).
+a manual machine (the #95 trial's invisible switch).
 
 ## 2026-10-28 follow-up — unconditional advertisement + the assistant axis
 
 Two gaps remained after the #95 trial round (`feat/95-provider-multi-api`,
-commits `4838fe7` + `a2f51c1`):
+commits `4838fe7` + `a2f51c1` + `880194b`):
 
 1. **The switch was still invisible on the deployed stack.** The web's only
    approvals source was the daemon-synthesized `session_config`, and the
@@ -350,7 +350,10 @@ commits `4838fe7` + `a2f51c1`):
    machine chat and assistant axes cannot drift. SQLite round-trips the value
    on configs and sessions.
 
-Verified: Node 22.19 quartet + 509 server tests; agent-browser on the docker
-stack (tui-verify: three-option write policy → delegated confirm → applied)
-and on the §5c.3 rig (machine session: Permissions control visible; switch
-enabled with provenance; off → disabled + provider link).
+Verified: Node 22.19 quartet; 509 server tests; 125 web tests (including a
+fold regression pinning config survival across the history rebuild).
+agent-browser on the deployed docker stack against the real alpha.8 session
+(Permissions control visible; switch enabled with
+`bailian-decision/decision-model-preview`), the assistant's three-option
+write policy → delegated confirm → applied, and the §5c.3 rig (switch off →
+disabled + provider link).

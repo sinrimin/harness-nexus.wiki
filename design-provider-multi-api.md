@@ -84,13 +84,13 @@ systemone) via JSON1; the dead `api` column is dropped. `users`: new
 - REST: `GET/PATCH /api/users/me/default-models` (self-scoped, full replace;
   `{}` clears). The decision slot validates provider visibility + a systemone
   model (`DEFAULT_MODEL_PROVIDER_NOT_FOUND` / `DEFAULT_MODEL_KIND_MISMATCH`).
-- Entry: the provider LIST page's 默认模型 dialog (decision active, the two
+- Entry: the provider list page's Default models dialog (decision active, the two
   reserved slots visibly disabled).
 
 ## Approvals wiring (the discoverability fix)
 
 - Machine `chatApprovals.providerId/modelId` are now OPTIONAL — omitting both
-  = **跟随平台默认** (follow the user's default decision model). Threshold /
+  = **Follow platform default** (follow the user's default decision model). Threshold /
   neverAllow / denyNote stay machine-scoped; when the machine row is absent
   entirely the gate falls back to threshold .9 / no floor / note on.
 - Resolution chain (server, `realtime/chat.ts`): machine override pair → user
@@ -98,20 +98,21 @@ systemone) via JSON1; the dead `api` column is dropped. `users`: new
   live `systemone` model, else the session reads manual.
 - `open()` stays opt-in: a machine row without `responder: 'delegated'` opens
   manual even when a default exists. The session switch
-  (`chat:approvals.set`) re-resolves on every flip — a user default alone
-  makes the switch available; nothing resolving refuses
-  `CHAT_APPROVALS_NO_PROVIDER`.
+  (`chat:approvals.set`) re-resolves on every flip. The axis is ALWAYS
+  advertised (manual + no model included); with no resolvable model the
+  switch renders DISABLED with a provider-defaults link, and a flip to
+  delegated is refused `CHAT_APPROVALS_NO_PROVIDER`.
 
 ## Web
 
-- Provider dialog: base section (name/baseUrl/credential) + an API 端点
+- Provider dialog: base section (name/baseUrl/credential) + an API endpoint
   editor (kind select of un-enabled kinds + path input with the default-path
   placeholder + resolved-URL preview + remove); models carry an apiKind select
   limited to enabled kinds; non-chat models HIDE the chat-only advanced +
   metadata fields (id + displayName remain). List: kind chips + a
   supports-kind filter.
-- Provider list header: 默认模型 dialog (three slots, decision active).
-- Machine 审批代答 card: provider select gains 跟随平台默认; the resolved
+- Provider list header: Default models dialog (three slots, decision active).
+- Machine approvals card: provider select gains Follow platform default; the resolved
   default shows as a hint.
 - Runtime push card: model-level filtering (above).
 
@@ -132,8 +133,8 @@ Decisions API adapter, org-level floors.
   otherwise now).
 - **agent-browser E2E** (throwaway memory-server rig, worktree build):
   multi-wire create dialog (3 wires + 3 per-kind models), kind-chip list
-  row, 默认模型 dialog (embedding/rerank visibly Reserved, decision slot
-  round-trips), machine 审批代答 card showing **Follow platform default** +
+  row, Default models dialog (embedding/rerank visibly Reserved, decision slot
+  round-trips), machine approvals card showing **Follow platform default** +
   the resolved default hint, and the claude-code runtime card correctly NOT
   offering the Bailian row (no anthropic-wire model — model-level filter).
   Live-session delegation itself was E2E-verified under #92; #95's delta is
@@ -149,12 +150,16 @@ Decisions API adapter, org-level floors.
 
 ## Trial-fix round (2026-10-28, commit c183dc1)
 
-- **The switch was unreachable** (开关不可见): open() advertised the approvals
-  slice only when the responder was already `delegated` — a manual machine
-  (or none) with a user default set never sent the capability, so the
-  sender's switch could never render. The start payload now carries the view
-  whenever a decision model RESOLVES (manual + provenance included);
-  browser-verified end-to-end (switch visible → confirm → `Manual · delegated`).
+- **The switch was unreachable** (trial: "switch invisible"): two layers.
+  (a) open() advertised the slice only when a model resolved, and the web's
+  only source was the daemon-synthesized `session_config` — alpha.8 never
+  sent it. The server now advertises UNCONDITIONALLY and pushes the slice
+  itself at ready/reattach/flip (`4838fe7`). (b) The daemon's history resync
+  rebuilds the fold and re-emits session_config WITHOUT approvals on alpha.8,
+  wiping the pushed slice; the fold now carries the config across the
+  rebuild (`880194b`), and the stable listener buffers the reattach push.
+  Verified on the deployed alpha.8 session: Permissions control visible,
+  switch enabled with `bailian-decision/decision-model-preview`.
 - **Global vertical scrollbar**: mermaid parks a `.mermaidTooltip` div on
   `<body>` at ~100vh at render time; in the SPA it survives route changes
   and overflows the document on every page/skin. Pruned after bind + on
