@@ -443,3 +443,27 @@ mapper, abort; the two W7 chat integration tests rewritten to v4 rows); repo
 harness pin job — BELOW the new floor, so chat there is refused until an
 upgrade job lands `@deepseek-ai/dsh@latest` (the gate's hint names exactly
 that). `docs/dev/test-rig.md` carries the local note.
+
+
+## Amendment 2026-10-29 — ring compaction + paged history
+
+User-found on the rig: the 2000-item history ring counted RAW stream events
+(one per delta chunk — a heavy day emits ~26k), so every resync rebuilt the
+pane from the last ~2000 chunks and older turns "vanished" mid-session.
+
+- The ring now COMPACTS consecutive same-kind `message_delta`/`thought_delta`
+  items into one (100k-char cap per merged item) — the cap counts
+  messages/tool calls, not wire chunks.
+- Items carry a monotonic `seq`; the initial sync (join/resync/establish)
+  ships a 500-item window cut forward to a USER-item boundary plus
+  `hasMore`.
+- `chat:history.fetch` (browser→server→daemon, push-based — the daemon
+  answers with a `chat:history.page` the server relays to the room) pages
+  older content; pages END at a turn boundary. The web PREPENDS pages
+  (deferred to turn end while a turn runs — the rebuild closes running
+  rows), holds the viewport via a height-delta scroll adjust, auto-fetches
+  on scroll-to-top, and a "load full history" control beside 断开 pulls the
+  whole ring (for searching).
+- Full history still lives in the agent's OWN transcript; the ring remains a
+  resync/paging buffer, not an archive — beyond 2000 compacted items the
+  oldest still drops.
