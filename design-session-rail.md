@@ -200,7 +200,7 @@ a session closes the drawer; the `?rail` hand-off is unchanged. The drawer's
 | `apps/web/src/lib/cwd.ts` (new) | Move `cwdBasename`; add `cwdParent` (returns `null` at `/` or with no parent); `cwd.test.ts` covers `/root/projects`, `/root`, `/`, trailing slash |
 | `apps/web/src/pages/AgentSession.tsx` | Rewrite the rail markup: scroll inset, group header (D3), row (M2), `data-slot="session-row"`, `aria-current` |
 | `apps/web/src/i18n/strings/chat.ts` | `chat.sessionRunning` (running / 运行中), `chat.sessionOpen` (open / 已打开) |
-| `scripts/ui-snap.mjs` | Refresh chat-page baselines (Signal light/dark + BAY) |
+| `scripts/ui-snap.mjs` | No change: the matrix's `/chat` lands on `/chat/assistants`; the agent session page is not captured |
 
 No changes to `nav.ts`, the shell, session data, sorting, grouping, or title sync.
 `#94` (oldest-first rail) is a separate fix.
@@ -208,8 +208,9 @@ No changes to `nav.ts`, the shell, session data, sorting, grouping, or title syn
 ## 9. Verification
 
 1. `pnpm --filter @harness-nexus/web run typecheck` and `run test`.
-2. `scripts/ui-snap.mjs`: inspect the diff (every chat-page shell shot should move),
-   then `--update`.
+2. `scripts/ui-snap.mjs` should show **zero diffs**: its `/chat` route lands on
+   `/chat/assistants` and does not include the agent session page. A diff means the
+   token/component change leaked into another page and must be investigated.
 3. Local single-box rig (`docs/dev/ui-refactor/17-p8-acceptance.md §5c.3`: real server
    with the memory driver + stub ACP agent; do not use the deployed instance and do
    not open chat sessions there). Use agent-browser:
