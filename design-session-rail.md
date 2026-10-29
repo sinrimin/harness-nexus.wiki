@@ -52,8 +52,9 @@ folder icon   video-view                    /root/projects   +
   information); `/root/projects` shows `/root`, `/root` shows nothing.
 - `+` (new session in this cwd) is absolutely positioned so it never squeezes the
   name. Desktop: opacity 0 → 1 on header hover/focus; the parent path fades out in
-  the same slot. Touch: always visible, 24×24 hit area, and the toggle button
-  reserves `pr-7` so the path never runs under it.
+  the same slot. A no-hover pointer (`@media (hover:none)`, the project's existing
+  convention in `kit/well.tsx`) keeps it visible; a coarse pointer gets a 24×24 hit
+  area, and the toggle reserves `pr-7` so the path never runs under it.
 - The left region is one button with `aria-expanded`; `+` is a **sibling** button
   (never nested). Clicks on the name or the path collapse the group; a click on `+`
   only creates a session.
@@ -201,9 +202,14 @@ The active session therefore uses `--card` paper and keeps the 2px orange edge
 Both pages render their rail in the same phone drawer. The machine rail allows two
 device deltas:
 
-1. Group header 44px (touch target), via `max-md:min-h-11 max-md:py-3`.
-2. `+` always visible with a 24×24 hit area (`max-md:opacity-100`, `max-md:p-1.5`),
-   and the toggle reserves `pr-7` so the path and `+` never overlap.
+1. Group header 44px on the drawer (`max-md:min-h-11 max-md:py-3`) and on any
+   coarse pointer (`@media (pointer:coarse)`, which also covers a touch tablet using
+   the desktop rail); 36px with a mouse.
+2. `+` always visible with a 24×24 hit area: visible on the drawer
+   (`max-md:opacity-100`) and on any no-hover pointer
+   (`[@media(hover:none)]:opacity-100`, the same rule as `kit/well.tsx`); the hit
+   area grows on coarse pointers (`[@media(pointer:coarse)]:p-1.5`); the toggle
+   reserves `pr-7` so the path and `+` never overlap.
 
 Everything else matches the desktop: 288px width, row height, edge, status words,
 group separators, BAY paper fill. The assistant drawer has no group header, so none
