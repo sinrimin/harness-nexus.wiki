@@ -320,3 +320,49 @@ level-7 criteria wording (the data-OUT direction may need to name
 domain-officiality is better expressed as a severity-6 cue than an
 intent cue. The battery exists precisely to re-run after any such
 change.
+
+## Amendment 2026-10-29 — decision records (#97): the audit trail
+
+Shipped in `725b0d1`. The gate's verdicts now persist as append-only
+**decision records** — until then, only provider failures logged and the
+advisory/resolved events were ephemeral, so the silent allow/deny decisions
+(the ones the owner never sees) left no trace at all.
+
+- **Row** (`core/domain/decision-record.ts`): ownerId/axis/target/toolTitle +
+  the same bounded input view the model judged (≤2000 chars), the verdict
+  (outcome allow/deny/escalate, decidedBy floor/model, severity/intent/why/
+  confidences), call provenance (provider/model/latencyMs), the wire denial
+  reason, and a `humanResponse` backfill (allow/reject/timeout/cancel).
+- **Writes**: both axes at the settle site, fire-and-forget (`void` + catch);
+  the gate's outcomes now carry `ApprovalVerdictContext` (the raw answers)
+  so rows record what the model actually said. Floor rows stay lean; PRE-model
+  escalates (no decision model resolved / no one-shot option) record nothing —
+  the human decided alone.
+- **humanResponse**: backfilled from the browser answer, the watchdog
+  timeout, and daemon-side settles (cancel backstop); the pending card's
+  allow-option ids ride the LiveSession (`permissionAllowOptions`), cleared
+  with the timers. First answer wins. Model lean × human answer is the
+  labeled pair deny-band re-anchoring needs.
+- **Retention**: per-owner cap 2000, pruned ON WRITE inside the repository
+  `append` (indexed surplus DELETE, sub-ms, off the hot path). No timer —
+  nothing to dodge on single-process Fastify + better-sqlite3 + WAL; escape
+  hatch is folding into the existing 12h `sweepImageBlobs` if caps grow.
+- **Read**: `GET /api/decision-records` — the principal IS the owner filter
+  (admin widens nothing; per #36 these are personal rows). sdk
+  `listDecisionRecords`.
+- **Entries (no nav slot — audit is not a frequent surface)**: one read-only
+  dialog (`decision-records-dialog.tsx`, FormDialog chrome, no footer), two
+  modes — session (the chat settled-line icon button, shown when that fold
+  saw a delegated settle) and full (the LlmProviders default-models hint
+  link: verdict filter + backward paging). Verdicts via `StateSignal`
+  (allow→ok / escalate→warn / deny→danger), args preview in a `Well`, the
+  why tag only on non-allow rows (it is a REJECT-reason taxonomy —
+  `fine` normalizes to `other` and means nothing on an allow).
+
+**Rig findings while verifying** (recorded in `docs/dev/test-rig.md`):
+`callSystemOne` hard-requires `https://` (no localhost exception — a rig
+decision model must serve TLS; self-signed + `NODE_TLS_REJECT_UNAUTHORIZED=0`
+on the bench server), and `chat.approvalsReason.*` had been FLAT literal keys
+since v2 shipped — the dot-path lookup could never resolve, so advisory lines
+rendered raw keys (`as never` casts had hidden it); now nested, key union
+unchanged.
