@@ -1,22 +1,24 @@
 # Session rail: current-session language, folder header, row rhythm
 
 > **Status:** designed (#99), implementation pending.
-> **Scope:** chat page session rail — the desktop left column and the phone drawer,
-> which render the same `SessionRail` component. The primary nav (spine/plate) is
+> **Scope:** the two chat session rails — the machine side (`AgentSession`) and the
+> platform-assistant side (`AssistantSession`). Each renders one rail component twice:
+> the desktop left column and the phone drawer. The primary nav (spine/plate) is
 > explicitly **out of scope** and keeps its current language.
 > **Issue:** [#99](https://github.com/sinrimin/harness-nexus/issues/99).
-> **Touches:** `apps/web` only — CSS tokens, BAY skin, `AgentSession.tsx`, a small
-> `lib/cwd.ts` helper, chat strings, ui-snap baselines. No server/sdk/core/shared
-> changes.
+> **Touches:** `apps/web` only — CSS tokens, BAY skin, `AgentSession.tsx`,
+> `AssistantSession.tsx`, a shared `RailSessionRow`, a small `lib/cwd.ts` helper,
+> chat strings. No server/sdk/core/shared changes.
 
 ## 1. Problem
 
 The current-session row used the same active language as the primary-nav current
 item (tray fill + 600), and row hover was the same tray at 60%. Three states were
-indistinguishable at a glance. The list also carried an 8px scroll inset and a
-`border-b` + `last:border-b-0` scheme, so only the open row appeared to have a
-bottom border: the last row of each group computed to 0px, and the active row is
-usually not last.
+indistinguishable at a glance. The assistant rail reused the same row anatomy
+(tray active + lamp gutter + row line), so it had the same problem. The machine
+list also carried an 8px scroll inset and a `border-b` + `last:border-b-0` scheme,
+so only the open row appeared to have a bottom border: the last row of each group
+computed to 0px, and the active row is usually not last.
 
 ## 2. Decision
 
@@ -40,8 +42,9 @@ LCD window in BAY, re-mixing the nav/session languages there. B also loses the
 folder icon   video-view                    /root/projects   +
 ```
 
-- The folder icon is the collapse control; there is no chevron. The header's
-  `title` carries the full cwd.
+- The **whole left region** (icon + name + parent path) is the collapse control;
+  the 14px folder icon alone is too small a target. There is no chevron. The
+  header's `title` carries the full cwd.
 - Name 13/19 600. Parent path 10.5/15 mono, `--muted-foreground`, right-aligned,
   `max-width: 132px` (desktop) / `100px` (touch), CSS ellipsis. Name and path are
   **baseline-aligned**; icon and `+` are centered in the line box.
@@ -51,8 +54,9 @@ folder icon   video-view                    /root/projects   +
   name. Desktop: opacity 0 → 1 on header hover/focus; the parent path fades out in
   the same slot. Touch: always visible, 24×24 hit area, and the toggle button
   reserves `pr-7` so the path never runs under it.
-- The left region (icon + name + path) is one button with `aria-expanded`; `+` is a
-  sibling button (a button cannot nest a button).
+- The left region is one button with `aria-expanded`; `+` is a **sibling** button
+  (never nested). Clicks on the name or the path collapse the group; a click on `+`
+  only creates a session.
 
 **M2 session row** (49.4px, no bottom border):
 
@@ -60,7 +64,9 @@ folder icon   video-view                    /root/projects   +
   (12px header padding + 14px icon + 6px gap). The active edge stays at the far left.
 - Status is a word at the right end of the title line: `running` / `运行中` in
   `--state-ok-ink`; `open` / `已打开` in `--signal-ink`; nothing when the session has
-  no channel. The word is real text, so state truth is not color-only.
+  no channel. `open` is only shown on a **non-active** attached row — on the current
+  row the edge + tint already say it. `running` shows on the active row too. The word
+  is real text, so state truth is not color-only.
 - Title 12/16 truncates; meta stays `relative time · 8-char id` at 11/15.4 mono with
   a 2px top gap; hover stays neutral `--tray/60`; stale rows keep 50% opacity and
   `cursor-default`.
@@ -74,6 +80,22 @@ folder icon   video-view                    /root/projects   +
   header keeps its own bottom border; the last group has no closing line.
 - Empty/loading/error notes move from `px-2` to `px-3` because the container no longer
   supplies the inset.
+
+### 2.4 Assistant rail — flat list
+
+The platform-assistant rail has no working directories, so D3 and the group
+separators do not apply. It reuses the same row device:
+
+- No group header, no group lines, no row lines; the list is flush.
+- Row geometry is identical (49.4px, two-line title/meta), except the text inset is
+  **12px** (`padding-left: 10px` + the 2px reserved edge) instead of 32px — there is
+  no folder name to align with.
+- Status words: only `running` / `运行中` for a busy session. The assistant rail has
+  no per-row "attached" concept, so it never shows `open`. The active row shows no
+  word when idle.
+- The active language (A, `aria-current`, BAY paper fill), hover, meta line and i18n
+  are exactly the machine rail's. Both pages render one shared `RailSessionRow`, so
+  the two cannot drift.
 
 ## 3. Geometry
 
@@ -96,16 +118,24 @@ folder icon   video-view                    /root/projects   +
 | row separator | none | none |
 | `+` hit area | 20×20 (12px glyph) | **24×24** (12px glyph, p-1.5) |
 
+**Assistant rail (flat):** no group header and no group separators; the row is the
+same device with a **12px text inset** (padding-left 10px + the 2px edge) and no word
+except `running`. Width/background/row height/active fill are identical to the machine
+rail.
+
 ## 4. State matrix
 
 | State | Rendering |
 | --- | --- |
 | Current session | 2px `--signal` edge at x=0 + 8% signal tint + title 600 + `aria-current` |
 | Current session (BAY) | Same, but the fill is `--card` paper; hover keeps the paper |
+| Current session, idle | Edge + tint + 600 only; no status word (`open` would be redundant) |
 | Row hover | `--tray` 60% (neutral, distinct from active) |
-| Running (busy) | `running` / `运行中`, `--state-ok-ink` |
-| Open (attached, idle) | `open` / `已打开`, `--signal-ink` |
+| Running (busy) | `running` / `运行中`, `--state-ok-ink`; shown on the current row too |
+| Open (attached, idle) | `open` / `已打开`, `--signal-ink`; **non-current rows only** |
 | No channel | No word |
+| Assistant busy | `running` / `运行中`; the assistant rail has no attached concept, so no `open` |
+| Assistant current, idle | Edge + tint + 600 only |
 | Stale | 50% opacity + `cursor-default` (unchanged) |
 | Collapsed group | Header only; the group separator remains |
 
@@ -156,7 +186,8 @@ Edges and lamps keep `--signal`; `--signal-ink` is used only for text.
 The 8% orange tint was rejected for BAY: it mixes to a grey-pink (#d7d0d1) and drops
 the `open` word to 4.06. BAY's own material language is **paper + accent edge** (the
 current bay goes to paper; the active tab is panel-plate with a 3px accent underline).
-The active session therefore uses `--card` paper and keeps the 2px orange edge:
+The active session therefore uses `--card` paper and keeps the 2px orange edge
+(the same `data-slot="session-row"` hook covers both rails):
 
 ```css
 [data-skin='bay'] [data-slot='session-row'][aria-current='true'],
@@ -167,25 +198,30 @@ The active session therefore uses `--card` paper and keeps the 2px orange edge:
 
 ## 6. Phone drawer
 
-The drawer renders the same `SessionRail`. Only two device deltas are allowed:
+Both pages render their rail in the same phone drawer. The machine rail allows two
+device deltas:
 
 1. Group header 44px (touch target), via `max-md:min-h-11 max-md:py-3`.
 2. `+` always visible with a 24×24 hit area (`max-md:opacity-100`, `max-md:p-1.5`),
    and the toggle reserves `pr-7` so the path and `+` never overlap.
 
 Everything else matches the desktop: 288px width, row height, edge, status words,
-group separators, BAY paper fill. Swipe-to-delete (`SwipeRow`) is unchanged; opening
-a session closes the drawer; the `?rail` hand-off is unchanged. The drawer's
-`bg-background` vs the desktop rail's `bg-sidebar/40` is existing behavior and stays.
+group separators, BAY paper fill. The assistant drawer has no group header, so none
+of the touch deltas apply; its rows are the shared device at the same 49.4px.
+Swipe-to-delete (`SwipeRow`) is unchanged; opening a session closes the drawer; the
+`?rail` hand-off is unchanged. The drawer's `bg-background` vs the desktop rail's
+`bg-sidebar/40` is existing behavior and stays.
 
 ## 7. Accessibility
 
 - Active row: `aria-current="true"`; active state is also carried by edge + fill + 600,
   so it is not color-only.
-- Group toggle: `aria-expanded`; `aria-label` = `Working directory: <cwd>`; full path
-  in `title`.
-- `+`: labeled with the existing `chat.newSessionHere` copy (dir name); reachable by
-  keyboard on desktop (focus reveals it); always visible on touch.
+- Group toggle: the whole left region is one button with `aria-expanded`;
+  `aria-label` = `Working directory: <cwd>`; full path in `title`. The 14px icon is
+  not the only hit area.
+- `+`: a sibling button (never nested in the toggle), labeled with the existing
+  `chat.newSessionHere` copy (dir name); reachable by keyboard on desktop (focus
+  reveals it); always visible on touch. Clicking it never collapses the group.
 - Status words are text (not a color swatch), 10px/600; contrast table above.
 - Touch targets: row ≥49px; header 44px; `+` 24×24; delete remains swipe on phones and
   a hover trash on desktop.
@@ -198,7 +234,9 @@ a session closes the drawer; the `?rail` hand-off is unchanged. The drawer's
 | `apps/web/src/skins/bay/tokens.css` | `--signal-ink: #9c3a0b;` |
 | `apps/web/src/skins/bay/skin.css` | Paper fill for the active session row (see §5.3) |
 | `apps/web/src/lib/cwd.ts` (new) | Move `cwdBasename`; add `cwdParent` (returns `null` at `/` or with no parent); `cwd.test.ts` covers `/root/projects`, `/root`, `/`, trailing slash |
-| `apps/web/src/pages/AgentSession.tsx` | Rewrite the rail markup: scroll inset, group header (D3), row (M2), `data-slot="session-row"`, `aria-current` |
+| `apps/web/src/components/chat/rail-session-row.tsx` (new) | The shared row device: `title`, `meta`, `active`, `word: 'running' \| 'open' \| null`, `titleAttr`, `disabled`, `faded`, `onClick`; owns `data-slot="session-row"`, `aria-current`, the edge/tint, and the status word. Both pages render it, so the active language cannot drift again |
+| `apps/web/src/pages/AgentSession.tsx` | Rewrite the rail markup: scroll inset, group header (D3, whole-left-region toggle), row (use `RailSessionRow`), `cwdParent`, `running`/`open` word rules |
+| `apps/web/src/pages/AssistantSession.tsx` | Flat rail: remove `p-2`, the lamp gutter and the row borders; text inset 12px; rows via `RailSessionRow`; busy word; `aria-current` |
 | `apps/web/src/i18n/strings/chat.ts` | `chat.sessionRunning` (running / 运行中), `chat.sessionOpen` (open / 已打开) |
 | `scripts/ui-snap.mjs` | No change: the matrix's `/chat` lands on `/chat/assistants`; the agent session page is not captured |
 
@@ -214,13 +252,19 @@ No changes to `nav.ts`, the shell, session data, sorting, grouping, or title syn
 3. Local single-box rig (`docs/dev/ui-refactor/17-p8-acceptance.md §5c.3`: real server
    with the memory driver + stub ACP agent; do not use the deployed instance and do
    not open chat sessions there). Use agent-browser:
-   - Desktop 1440, Signal light/dark and BAY: active row switch; non-active hover;
-     header hover (`+` appears, path fades); collapse/expand; measured row 49.4,
-     header 36, edge 2, text inset 32, group line 1, row bottom 0; BAY active
-     `rgb(242,244,247)`, edge `rgb(239,91,19)`, words `rgb(20,113,60)` /
-     `rgb(156,58,11)`.
-   - Phone 390, drawer open: header 44, `+` 24×24 and always visible, path clear of
-     `+`, swipe delete, opening closes the drawer.
+   - Machine rail, desktop 1440, Signal light/dark and BAY: active row switch;
+     non-active hover; header hover (`+` appears, path fades); collapse by clicking
+     the **name** and by clicking the **path**; a click on `+` creates but does not
+     collapse; measured row 49.4, header 36, edge 2, text inset 32, group line 1,
+     row bottom 0; BAY active `rgb(242,244,247)`, edge `rgb(239,91,19)`, words
+     `rgb(20,113,60)` / `rgb(156,58,11)`.
+   - Assistant rail, desktop and phone drawer: flat list with no group header/line;
+     text inset 12; active switch; a busy row shows `运行中`; the current idle row
+     shows **no** word; BAY paper fill.
+   - Status rules: the current idle machine row never shows `已打开`; a busy current
+     row shows `运行中`.
+   - Phone 390, machine drawer: header 44, `+` 24×24 and always visible, path clear
+     of `+`, swipe delete, opening closes the drawer.
    - EN/ZH words; empty/loading/error notes.
 4. Node 22.19 quartet (`task verify`) before any push.
 
@@ -237,6 +281,12 @@ No changes to `nav.ts`, the shell, session data, sorting, grouping, or title syn
   from the pane's physical left edge.
 - **BAY orange tint.** Muddy grey-pink and a 4.06 word contrast; paper is BAY's own
   active material.
+- **Folder-icon-only collapse.** The 14px glyph is a poor hit target, especially on
+  touch. The whole left region (icon + name + path) is the toggle; `+` remains a
+  sibling so it never triggers a collapse.
+- **Showing `已打开` on the current row.** Redundant with the edge + tint; the word is
+  reserved for non-current attached rows, where it actually adds information. The
+  assistant rail has no attached concept and only ever shows `运行中`.
 
 ## 11. Out of scope
 
