@@ -1,8 +1,9 @@
 # Design: dsh client version gate (issue #46)
 
-> Status: **SHIPPED** (branch `feat/46-dsh-0.2`, 2026-10-13). User directive
-> (verbatim intent): dsh 本身迭代很快，我们不做兼容，只按最新的来；在合适的地方
-> 对 Agent 客户端版本做限制，不在兼容范围内不连接，提示升级。
+> Status: **SHIPPED** (branch `feat/46-dsh-0.2`, 2026-10-13). Ruling: dsh
+> iterates fast — no back-compat is kept, only the latest is supported; gate
+> the Agent client version at the right place, refusing out-of-range clients
+> at connect with an upgrade hint.
 > Context: `design-phase-9-w7-native-sessions.md` § #46 addendum (the v4
 > session-log switch this gate rides with), `design-phase-9-w7.1-dsh-event-
 > tap.md` § #46 addendum (tap v2).
