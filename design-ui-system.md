@@ -270,6 +270,16 @@ Well with a copy button instead). One floating material: whatever opened it, a c
 floats is `bg-popover` + 1px border + `shadow-md`, and a skin restyles them together or not
 at all.
 
+**Remove marks (×).** Three families, each internally consistent — never mix them:
+an overlay's close × sits in its top-right corner (dialog, drawer, phone nav); a chip's
+or tag's × sits inside the chip; and a **row-card's remove ×** floats at the card's
+top-right (`absolute right-2 top-2`, ghost icon, `hover:text-danger`, content reserves
+`pr-9` on the first line) — an in-flow column looked aligned until the grid collapsed
+and dropped the × to the row's bottom-left (found in the #99 review of the provider
+dialog's API-wire rows; wire rows and model rows now measure identically). Single-line
+flex rows may instead end with the × inline (`shrink-0`, after the row's controls) —
+it stays on the right and never wraps alone.
+
 **Disabled** always states its reason next to the control ("a job is already queued"),
 rather than only greying out.
 
