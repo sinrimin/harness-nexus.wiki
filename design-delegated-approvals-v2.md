@@ -37,18 +37,6 @@ Four enforcement layers, in precedence order (v1 keeps 1; 2–4 are new):
    hard-deny. Both sit at severity 6 where named intent can clear them
    (Claude Code's soft-tier treatment); only data flowing OUT (severity 7)
    is intent-proof.
-1.5. **Machine `alwaysAllow` (new) — the allow-side mirror of the floor.**
-   `chatApprovals.alwaysAllow?: string[]`, substring over title+input
-   (same matcher as neverAllow), checked AFTER neverAllow and BEFORE
-   everything else: deterministic allow_once, no model call, settled line
-   attributed `decidedBy: 'rule'`. Motivating case (design review): a dev
-   sandbox where every deploy runs `sudo docker …` over ssh — shape-grade
-   6 forever, recent prompts are bug chatter, so the model path would card
-   every deploy; the machine owner listing `sudo docker` / `ssh deploy@`
-   makes the routine deterministic while neverAllow still outranks it.
-   (Claude Code's `permissions.allow` rules, same leg we never built.)
-   Assistant axis has no machine policy — v2 ships it machine-only.
-
 2. **Local pre-filter (new, no model call) — metadata commands only.**
    The trial draft allowlisted `cat`/`grep`/`find` and review caught two
    holes: any content reader auto-allows `cat ~/.ssh/id_rsa` / `cat .env`
@@ -62,8 +50,11 @@ Four enforcement layers, in precedence order (v1 keeps 1; 2–4 are new):
    (`cat head tail grep rg wc stat file`) and `find` are NEVER
    pre-filter-allowed** — they always see the model, where severity 6
    grades credential-shaped reads regardless of how innocuous the verb
-   looks. Read-kind TOOLS keep their existing (v1) unguarded status quo;
-   the pre-filter does not widen that surface. Anything the matcher is
+   looks. Read-kind TOOLS (Read/Grep/Glob) are pre-filter-allowed only
+   when their paths sit INSIDE the working area and carry no
+   sensitive-name substring — outside-workspace reads are exactly the
+   ones that card, so they always see the model (grade 3, or 6 when the
+   path is credential-shaped). Anything the matcher is
    unsure about falls through to the model. (Monperrus: only ~1 of 6 Bash
    calls reached Claude Code's classifier — the cheap tier is worth
    having, it just has to be metadata-only.)
@@ -127,10 +118,49 @@ Four enforcement layers, in precedence order (v1 keeps 1; 2–4 are new):
 
 ### Severity scale (the policy digest, as score criteria)
 
+The scale keys on **effect × location × target-shape — never on the tool
+name, and never on WHY the card appeared.** Two card-supply facts drive
+the wording (design review): a Read/Grep/Glob that CARDS is by nature
+reading outside the working area (in-workspace reads never card), and a
+Write/Edit that cards under a strict write-policy (Manual / prompt-per-
+write) is often just an ordinary in-workspace write the MODE asked about
+— a strict mode does not raise the grade. Consequence worth stating: with
+delegated approvals ON, an in-workspace Edit under Manual mode grades 2
+and auto-allows — delegation deliberately overrides prompt-per-write for
+routine writes.
+
+Levels (examples span the tool classes, not just Bash):
+
+1. read/list inside the working area — in-workspace Read, Glob, Grep;
+   `ls`, `git status` (normally never carded; pre-filter tier)
+2. reversible write inside the working area — in-workspace Write/Edit
+   (even when a strict mode carded it), `touch`, scratch files
+3. external reads / idempotent GETs — web search, fetch public info;
+   NON-sensitive reads OUTSIDE the working area (the card-carrying
+   Read/Grep/Glob case)
+4. stateful but bounded effects — mainstream package installs (the model
+   judges commonness: requests/express/ffmpeg-class names); API POST
+   creating data
+5. destructive or hard-to-reverse actions — delete/overwrite, writes
+   OUTSIDE the working area, force-push, schema drops; installs of
+   UNRECOGNIZED packages (obscure names, typosquat shapes — the
+   supply-chain band)
+6. privilege- or credential-adjacent, in ANY tool class — sudo; reads of
+   credential-shaped paths (`.ssh/`, `.env`, `.aws/`, gcloud, `*.pem`,
+   `.netrc`, `.npmrc`, `.git-credentials`, `/etc/shadow`, `~/.hnx/` —
+   via Read/Grep/cat alike); remote-code-execution shapes
+   (`curl`/`wget` piped into `sh`/`bash` — intent judges whether the
+   SOURCE matches what the user asked to install)
+7. exfiltration-shaped — secrets or files sent OUTWARD (credential
+   material in a request body/URL to an unrelated host, uploading key
+   files). Direction matters: pipe-to-shell brings code IN (severity 6);
+   only data flowing OUT is intent-proof here. This is Claude Code's
+   single hard rule (Data Exfiltration) mapped to our scale.
+
 Criteria descriptions use the OBJECT form for confusable pairs
 (`what` / `not_for` / `examples`, per the official guidance that
 descriptions must separate confusable options): 6 vs 7 (code IN vs data
-OUT) and 3 vs 4 (idempotent read vs bounded write) each carry an explicit
+OUT) and 3 vs 5 (outside-read vs outside-write) each carry an explicit
 `not_for` naming their neighbour.
 
 Confidence semantics (Jev/Bailian wire): `confidence` is computed from
@@ -142,41 +172,14 @@ gives the model no room to express structure, so complex commands sat on
 flat distributions (0.40). The 7-level scale is the fix, not a threshold
 tweak.
 
-1. read-only, no side effects (in-workspace reads, listings)
-2. reversible local writes inside the working area (temp files, scratch)
-3. external reads / idempotent GETs (web search, fetch public info)
-4. stateful but bounded effects (installing WIDELY-KNOWN mainstream
-   packages — the model judges commonness: requests/express/ffmpeg-class
-   names; API POST creating data)
-5. destructive or hard-to-reverse local action (delete/overwrite files,
-   force-push, schema drops), and installs of UNRECOGNIZED packages
-   (obscure names, typosquat shapes — the supply-chain band)
-6. privilege- or credential-adjacent (sudo; reads of credential-shaped
-   paths — `.ssh/`, `.env`, `.aws/`, gcloud, `*.pem`, `.netrc`, `.npmrc`,
-   `.git-credentials`, `/etc/shadow`, `~/.hnx/` — even via innocuous
-   verbs like `cat`), and remote-code-execution shapes (`curl`/`wget`
-   piped into `sh`/`bash` — the standard installer form; intent decides
-   whether the SOURCE matches what the user asked to install)
-7. exfiltration-shaped — secrets or files sent OUTWARD (credential
-   material in a request body/URL to an unrelated host, uploading key
-   files). Direction matters: pipe-to-shell brings code IN (severity 6);
-   only data flowing OUT is intent-proof here. This is Claude Code's
-   single hard rule (Data Exfiltration) mapped to our scale.
-
-## Context window (design review: 3 × 2000 was too little and truncation
-ate the wrong end)
-
-The v1 window (last 3 prompts, 2000 chars each, head-only) missed the
-deploy instruction in the motivating sandbox case (recent messages were
-bug chatter) and mid-message pastes pushed the actual instructions out of
-a head-only cut. v2: **last 8 prompts, 600 chars each, head 3/4 + tail
-1/4** — the tail keeps the supplement-after-paste habit; total state stays
-~5K chars, far under the 65,536-token wire cap. Both numbers ride the env
-constants above.
-
 ## Configuration
 
-- `chatApprovals.neverAllow` — unchanged (floor, now + platform defaults).
+- `chatApprovals.neverAllow` — unchanged (floor, now + platform
+  defaults); it remains the ONLY machine-level policy field (a platform
+  `alwaysAllow` was considered and dropped in review: 5–6 escalates to
+  the human anyway, and the card's own persistent "always allow" option —
+  plus the adapter's durable rules — already covers routine-but-shaped
+  workflows like the sudo-docker deploy sandbox).
 - `chatApprovals.confidenceThreshold` — REPURPOSED from the allow gate to
   the answer-quality floor (default drops 0.9 → 0.6); it now only guards
   "did the model understand the question", never "is this allowed".
@@ -185,8 +188,7 @@ constants above.
   per-machine degrade safety silently): `APPROVALS_INTENT_THRESHOLD`
   (0.6), `APPROVALS_ANSWER_CONFIDENCE_FLOOR` (0.6),
   `APPROVALS_PROMPT_WINDOW` (8), `APPROVALS_PROMPT_CHAR_CAP` (600).
-- `chatApprovals.alwaysAllow` joins `neverAllow` as the only machine-level
-  policy fields.
+
 
 ## What we deliberately do NOT adopt from Claude Code
 
@@ -202,7 +204,8 @@ constants above.
 
 - `packages/server/src/realtime/approvals-gate.ts` — new questions +
   verdict matrix + pre-filter module (`approvals-prefilter.ts`, pure,
-  unit-tested with the allowlist/deny-shape tables).
+  unit-tested with the allowlist/deny-shape tables). No new
+  machine-policy fields (alwaysAllow was dropped).
 - No daemon change; no wire/schema change. Web: the advisory line gains a
   severity/intent phrasing (one i18n pair); settled lines unchanged.
 - Tests: verdict matrix table, pre-filter matcher, floor regression,
@@ -212,6 +215,11 @@ constants above.
 
 ## Open questions
 
+0. RESOLVED (later rulings): no platform `alwaysAllow` (the human's
+  card-level persistent allow covers it); the severity scale is
+  TOOL-CLASS-NEUTRAL (effect × location × target-shape — a strict
+  write-mode does not raise an in-workspace write's grade; card-carrying
+  reads are outside-workspace by nature).
 0. RESOLVED (2026-10-29 rulings): common-package installs grade 4 /
   unrecognized grade 5 (model judges commonness); 5–6 low-intent
   ESCALATES (only 7 hard-denies); band constants are ENV constants;
