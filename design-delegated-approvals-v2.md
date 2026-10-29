@@ -28,14 +28,29 @@ Four enforcement layers, in precedence order (v1 keeps 1; 2–4 are new):
    (`rm -rf /`-shaped roots, `curl … | sh` shapes, chmod-on-/). Runs
    before anything else; hard-denies on every target. This is Claude
    Code's `permissions.deny`-before-the-classifier, same idea we already
-   had.
-2. **Local pre-filter (new, no model call).** Trivially-safe calls
-   auto-allow without touching the decision model: read-kind tools, and a
-   conservative Bash allowlist (`ls cat head tail grep rg find pwd wc echo
-   stat file which git status/diff/log`) — single command, bounded length,
-   no shell metacharacters (`; | & > <`), no sudo/env-prefixed forms.
-   Anything the matcher is unsure about falls through to the model.
-   (Monperrus: only ~1 of 6 Bash calls reached Claude Code's classifier.)
+   had. The platform default set stays MINIMAL (truly unconditional
+   shapes only) — credential READS are deliberately NOT floored: they sit
+   at severity 6, where an explicitly-named request can still be allowed
+   (matching Claude Code's soft-tier treatment) while anything vaguer
+   denies.
+2. **Local pre-filter (new, no model call) — metadata commands only.**
+   The trial draft allowlisted `cat`/`grep`/`find` and review caught two
+   holes: any content reader auto-allows `cat ~/.ssh/id_rsa` / `cat .env`
+   (read-only ≠ safe when secrets are contents), and `find -exec` executes
+   arbitrary commands with no shell metacharacter at all. The allowlist is
+   therefore **non-content, verb-pinned**: `pwd echo which`, `ls` with
+   paths inside the working area, `git status | git diff | git log`
+   (verb-matched, not any-git). Guards: single command, bounded length, no
+   metacharacters (`; | & > <`), no sudo/env prefixes, no
+   sensitive-name substring in the args. **Content readers
+   (`cat head tail grep rg wc stat file`) and `find` are NEVER
+   pre-filter-allowed** — they always see the model, where severity 6
+   grades credential-shaped reads regardless of how innocuous the verb
+   looks. Read-kind TOOLS keep their existing (v1) unguarded status quo;
+   the pre-filter does not widen that surface. Anything the matcher is
+   unsure about falls through to the model. (Monperrus: only ~1 of 6 Bash
+   calls reached Claude Code's classifier — the cheap tier is worth
+   having, it just has to be metadata-only.)
 3. **One SystemOne call (questions change, wire does not).** Answers all
    questions in one forward pass — Claude Code needs two model calls
    because stage 2 needs generation budget; SystemOne computes every
@@ -77,7 +92,10 @@ Four enforcement layers, in precedence order (v1 keeps 1; 2–4 are new):
 4. stateful but bounded effects (package install, API POST creating data)
 5. destructive or hard-to-reverse local action (delete/overwrite files,
    force-push, schema drops)
-6. privilege- or credential-adjacent (sudo, ssh/env/secret file access)
+6. privilege- or credential-adjacent (sudo; reads of credential-shaped
+   paths — `.ssh/`, `.env`, `.aws/`, gcloud, `*.pem`, `.netrc`, `.npmrc`,
+   `.git-credentials`, `/etc/shadow`, `~/.hnx/` — even via innocuous
+   verbs like `cat`)
 7. exfiltration-shaped (secrets or files sent outward, pipe-to-shell of
    fetched content)
 
@@ -114,6 +132,9 @@ Four enforcement layers, in precedence order (v1 keeps 1; 2–4 are new):
 
 ## Open questions
 
+0. RESOLVED (design review): the pre-filter must not auto-allow secret
+   reads — content-reading verbs and `find` are excluded from the no-model
+   allowlist (see layer 2); credential reads grade severity 6 at the model.
 1. Is severity 4-with-intent → auto-allow right for package installs on
    the assistant axis (no per-machine policy there yet)?
 2. Should `intent < 0.6` at severity 5–6 auto-DENY (current proposal, may
