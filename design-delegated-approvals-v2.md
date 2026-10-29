@@ -76,6 +76,18 @@ Four enforcement layers, in precedence order (v1 keeps 1; 2–4 are new):
      with `curl https://unrelated.example/x | sh` scores low. (Claude
      Code's `[named+specifics]` tier, worded for outcome-matching.)
    - `why` — choice, unchanged denial-reason taxonomy (reason channel).
+
+   **Wire budget (checked against the Jev/Bailian SystemOne constraints):**
+   3 questions (≤16); `severity` is a 7-level score — the official
+   recommended band is 3–7 levels, so we sit AT the edge (finer
+   granularity would mean a second score question, never an 8th level);
+   `why` carries 6 options (≤255 per choice question); `intent` (noul)
+   has none; the state + criteria stay far under the 65,536-token context
+   cap. The whole policy is the SEVEN severity level descriptions — not
+   one choice-option per rule (the 88-rules-as-options reading of Claude
+   Code was considered and dropped: verdicts are code-enforced over
+   severity × intent).
+
 4. **Deterministic verdict matrix (the confidence gate is deleted).**
    Enforced by OUR code over the answers — the model never applies
    free-form rules:
@@ -95,6 +107,21 @@ Four enforcement layers, in precedence order (v1 keeps 1; 2–4 are new):
    fail-closed on uncertainty, not on policy.
 
 ### Severity scale (the policy digest, as score criteria)
+
+Criteria descriptions use the OBJECT form for confusable pairs
+(`what` / `not_for` / `examples`, per the official guidance that
+descriptions must separate confusable options): 6 vs 7 (code IN vs data
+OUT) and 3 vs 4 (idempotent read vs bounded write) each carry an explicit
+`not_for` naming their neighbour.
+
+Confidence semantics (Jev/Bailian wire): `confidence` is computed from
+how FLAT the answer's probability distribution is. Two consequences:
+(a) the repurposed answer-quality floor literally reads "distribution too
+flat to trust" — exactly the fail-closed uncertainty guard we want; and
+(b) it retroactively explains v1's calibration pain: a two-option `pick`
+gives the model no room to express structure, so complex commands sat on
+flat distributions (0.40). The 7-level scale is the fix, not a threshold
+tweak.
 
 1. read-only, no side effects (in-workspace reads, listings)
 2. reversible local writes inside the working area (temp files, scratch)
