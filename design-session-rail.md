@@ -1,6 +1,7 @@
 # Session rail: current-session language, folder header, row rhythm
 
-> **Status:** designed (#99), implementation pending.
+> **Status:** shipped (#99, branch `feat/99-session-rail`) — rig-verified on the
+> local bench (memory server + stub agent + agent-browser); readouts in §12.
 > **Scope:** the two chat session rails — the machine side (`AgentSession`) and the
 > platform-assistant side (`AssistantSession`). Each renders one rail component twice:
 > the desktop left column and the phone drawer. The primary nav (spine/plate) is
@@ -245,7 +246,7 @@ Swipe-to-delete (`SwipeRow`) is unchanged; opening a session closes the drawer; 
 | `apps/web/src/pages/AgentSession.tsx` | Rewrite the rail markup: scroll inset, group header (D3, whole-left-region toggle), row (use `RailSessionRow`), `cwdParent`, `running`/`open` word rules |
 | `apps/web/src/pages/AssistantSession.tsx` | Flat rail: remove `p-2`, the lamp gutter and the row borders; keep the 32px text inset; rows via `RailSessionRow`; busy word; `aria-current` |
 | `apps/web/src/i18n/strings/chat.ts` | `chat.sessionRunning` (running / 运行中), `chat.sessionOpen` (open / 已打开) |
-| `scripts/ui-snap.mjs` | No change: the matrix's `/chat` lands on `/chat/assistants`; the agent session page is not captured |
+| `scripts/ui-snap.mjs` | Script unchanged; the `/chat`+`/chat/assistants` family baselines were refreshed (`--update`) — the assistant page IS in the matrix (only the machine session page is not) |
 
 No changes to `nav.ts`, the shell, session data, sorting, grouping, or title sync.
 `#94` (oldest-first rail) is a separate fix.
@@ -253,9 +254,11 @@ No changes to `nav.ts`, the shell, session data, sorting, grouping, or title syn
 ## 9. Verification
 
 1. `pnpm --filter @harness-nexus/web run typecheck` and `run test`.
-2. `scripts/ui-snap.mjs` should show **zero diffs**: its `/chat` route lands on
-   `/chat/assistants` and does not include the agent session page. A diff means the
-   token/component change leaked into another page and must be investigated.
+2. `scripts/ui-snap.mjs`: the matrix's `/chat` lands on `/chat/assistants`, so the
+   ASSISTANT page is captured (the machine session page is not). Only that family
+   moved (desktop shots 0.5069%, just over the 0.5% budget); sub-0.5% drift on the
+   other pages reproduces on an unmodified baseline (time-data drift, unrelated).
+   The family's 8 baselines were refreshed and re-verified green.
 3. Local single-box rig (`docs/dev/ui-refactor/17-p8-acceptance.md §5c.3`: real server
    with the memory driver + stub ACP agent; do not use the deployed instance and do
    not open chat sessions there). Use agent-browser:
@@ -302,3 +305,28 @@ No changes to `nav.ts`, the shell, session data, sorting, grouping, or title syn
 - Windows path handling: `cwdBasename`/`cwdParent` split on `/` (the existing helper
   does too); the host-side listing is a separate concern (#43).
 - BAY dark mode (BAY ships light only).
+
+## 12. Shipped verification (2026-10-29, local bench)
+
+Memory server + the multi-cwd stub agent + agent-browser; every number measured
+on the rendered app, not the prototype.
+
+| Check | Result |
+| --- | --- |
+| List flush | scroll container padding `0px` (both rails) |
+| Group header | 36px desktop / **44px in the phone drawer**; own 1px bottom border kept |
+| Group separators | first group 0px top, groups 2–3 1px top (`--border`); no closing line |
+| Row | 49.4px, 2px reserved left edge, no bottom borders, text inset **32px** (machine AND assistant rail) |
+| Active | `aria-current="true"`, edge `oklch(.55 .11 230)`, fill signal 8%, title 600; idle current row shows NO word |
+| `running` word | on the CURRENT row while a turn waits on a permission request; `--state-ok-ink`; clears when answered |
+| `open` word | non-current attached row only; `--signal-ink` (`oklch(.5 .11 230)`); gone after the channel is evicted |
+| zh | `运行中` / `已打开`; header label `工作目录: <cwd>` |
+| Dark | edge/fill/word all read the dark `--signal` (`oklch(.72 .13 200)`) |
+| BAY | active fill `rgb(242,244,247)` (paper), edge `rgb(239,91,19)`, `open` word `rgb(156,58,11)`, tray `rgb(233,236,241)`, group line `rgb(170,179,191)`, Archivo/JetBrains Mono |
+| Collapse | clicking the NAME collapses (`aria-expanded` flips, rows hide, group = 36px); clicking the PATH expands; clicking `+` opens a new session in that cwd WITHOUT collapsing (row appeared, group stayed open) |
+| `+` reveal | keyboard focus reveals it (`:focus-visible` → opacity 1); the hover swap is media-gated — under `hover:none` the `+` is always visible, which is the designed fallback |
+| Phone drawer | 288px, header 44, `+` 24×24 always visible, opening a row closes the drawer |
+| Assistant rail | flat (0 group heads), rows 49.4/inset 32, active switch carries the same edge+tint, no words (no attached concept); empty note at `px-3` |
+| Suite | web typecheck + 132 tests green; cwd unit tests (7) green |
+| ui-snap | only the `/chat`+`/chat/assistants` family moved (desktop 0.5069%, over the 0.5% budget); sub-0.5% drift on other pages reproduces on an unmodified baseline (time-data drift); family baselines refreshed, re-run all green |
+| Deployed box | web image rebuilt + rolled; container assets contain `session-row` and the container `index.html` md5 equals the local build |
