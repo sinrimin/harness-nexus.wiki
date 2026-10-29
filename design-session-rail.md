@@ -88,9 +88,10 @@ The platform-assistant rail has no working directories, so D3 and the group
 separators do not apply. It reuses the same row device:
 
 - No group header, no group lines, no row lines; the list is flush.
-- Row geometry is identical (49.4px, two-line title/meta), except the text inset is
-  **12px** (`padding-left: 10px` + the 2px reserved edge) instead of 32px — there is
-  no folder name to align with.
+- Row geometry is identical (49.4px, two-line title/meta), including the **32px**
+  text inset (`padding-left: 30px` + the 2px reserved edge). The flat list keeps the
+  machine rail's hanging indent even though there is no folder name to align with;
+  a flush 12px edge read as stiff.
 - Status words: only `running` / `运行中` for a busy session. The assistant rail has
   no per-row "attached" concept, so it never shows `open`. The active row shows no
   word when idle.
@@ -120,9 +121,9 @@ separators do not apply. It reuses the same row device:
 | `+` hit area | 20×20 (12px glyph) | **24×24** (12px glyph, p-1.5) |
 
 **Assistant rail (flat):** no group header and no group separators; the row is the
-same device with a **12px text inset** (padding-left 10px + the 2px edge) and no word
-except `running`. Width/background/row height/active fill are identical to the machine
-rail.
+same device with the **same 32px text inset** (padding-left 30px + the 2px edge) and no
+word except `running`. Width/background/row height/active fill are identical to the
+machine rail.
 
 ## 4. State matrix
 
@@ -242,7 +243,7 @@ Swipe-to-delete (`SwipeRow`) is unchanged; opening a session closes the drawer; 
 | `apps/web/src/lib/cwd.ts` (new) | Move `cwdBasename`; add `cwdParent` (returns `null` at `/` or with no parent); `cwd.test.ts` covers `/root/projects`, `/root`, `/`, trailing slash |
 | `apps/web/src/components/chat/rail-session-row.tsx` (new) | The shared row device: `title`, `meta`, `active`, `word: 'running' \| 'open' \| null`, `titleAttr`, `disabled`, `faded`, `onClick`; owns `data-slot="session-row"`, `aria-current`, the edge/tint, and the status word. Both pages render it, so the active language cannot drift again |
 | `apps/web/src/pages/AgentSession.tsx` | Rewrite the rail markup: scroll inset, group header (D3, whole-left-region toggle), row (use `RailSessionRow`), `cwdParent`, `running`/`open` word rules |
-| `apps/web/src/pages/AssistantSession.tsx` | Flat rail: remove `p-2`, the lamp gutter and the row borders; text inset 12px; rows via `RailSessionRow`; busy word; `aria-current` |
+| `apps/web/src/pages/AssistantSession.tsx` | Flat rail: remove `p-2`, the lamp gutter and the row borders; keep the 32px text inset; rows via `RailSessionRow`; busy word; `aria-current` |
 | `apps/web/src/i18n/strings/chat.ts` | `chat.sessionRunning` (running / 运行中), `chat.sessionOpen` (open / 已打开) |
 | `scripts/ui-snap.mjs` | No change: the matrix's `/chat` lands on `/chat/assistants`; the agent session page is not captured |
 
@@ -265,7 +266,7 @@ No changes to `nav.ts`, the shell, session data, sorting, grouping, or title syn
      row bottom 0; BAY active `rgb(242,244,247)`, edge `rgb(239,91,19)`, words
      `rgb(20,113,60)` / `rgb(156,58,11)`.
    - Assistant rail, desktop and phone drawer: flat list with no group header/line;
-     text inset 12; active switch; a busy row shows `运行中`; the current idle row
+     text inset 32; active switch; a busy row shows `运行中`; the current idle row
      shows **no** word; BAY paper fill.
    - Status rules: the current idle machine row never shows `已打开`; a busy current
      row shows `运行中`.
