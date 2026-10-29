@@ -1,7 +1,9 @@
 # Design: delegated approvals v2 — severity × intent verdicts (#92 follow-up)
 
-Status: PROPOSAL (not implemented). Predecessor: `design-delegated-approvals.md`
-(v1 shipped: single SystemOne call, three questions, 0.9 confidence gate).
+Status: IMPLEMENTED (branch `feat/95-provider-multi-api`, commits `cd4dc16` +
+`0159055`; deployed to the local docker stack and calibrated live — see
+§Calibration). Predecessor: `design-delegated-approvals.md` (v1 shipped:
+single SystemOne call, three questions, 0.9 confidence gate).
 Source of the shape: Claude Code auto mode as dissected by Martin Monperrus
 (2026-10) — two-stage judge, tiered policy verdicts, explicit-intent
 override, deterministic deny before the model, local pre-filter — re-expressed
@@ -200,43 +202,86 @@ tweak.
 - Their no-"ask" posture — the human card stays visible and answerable
   beside every delegated decision (relay-then-gate unchanged).
 
-## Scope of implementation
+## Scope of implementation (as shipped)
 
 - `packages/server/src/realtime/approvals-gate.ts` — new questions +
   verdict matrix + pre-filter module (`approvals-prefilter.ts`, pure,
   unit-tested with the allowlist/deny-shape tables). No new
   machine-policy fields (alwaysAllow was dropped).
-- No daemon change; no wire/schema change. Web: the advisory line gains a
-  severity/intent phrasing (one i18n pair); settled lines unchanged.
-- Tests: verdict matrix table, pre-filter matcher, floor regression,
-  fail-closed on low-confidence answers, payload pins (unchanged state).
-- Calibration pass: re-run the three live samples (touch / web_search /
-  ffmpeg) and pin the new verdicts in the wiki.
+- Daemon: unchanged. Wire: ONE deliberate additive deviation — the
+  `permission_advisory` EVENT (server→web only, daemon never sees it)
+  gained optional `severity`/`intent` fields so the advisory line can
+  phrase the verdict inputs; old webs ignore them. The `decidedBy` enum
+  stays `{floor, model}` because the DAEMON validates
+  `chat:permission.respond` attribution with a strict enum — a
+  `prefilter` value would need a lockstep daemon release, so pre-filter
+  allows settle as `decidedBy: 'floor'` (the deterministic-layer value;
+  no confidence, no denial block distinguishes them in the audit).
+- Web: advisory renders the new pair
+  (`approvalsAdvisoryVerdict`: severity · intent → lean) when the
+  numbers are present, the old line otherwise; the agents-tab threshold
+  field relabels to "Answer-confidence floor" with its default dropped
+  0.9 → 0.6.
+- Bands threaded `config.ts` → `plugins/realtime.ts` → both axes'
+  `approvals` dep bundles (`ApprovalBands`; tests get the exported
+  defaults). Prompt retention at the call sites widened to a generous
+  32 × 20 000 memory bound; the gate applies the real window and the
+  head ¾ + tail ¼ cut (`clipPrompt`, exported, unit-pinned).
+- Tests: verdict matrix table (all bands + boundary scores 2.4/2.5/6.5),
+  pre-filter matcher tables, floor regression, fail-closed on
+  low-confidence answers, the head/tail cut payload pin, and the
+  no-noul-confidence regression (see Calibration).
+- Calibration pass: run live + replayed — §Calibration below.
 
 ## Open questions
 
-0. RESOLVED (later rulings): no platform `alwaysAllow` (the human's
-  card-level persistent allow covers it); the severity scale is
-  TOOL-CLASS-NEUTRAL (effect × location × target-shape — a strict
-  write-mode does not raise an in-workspace write's grade; card-carrying
-  reads are outside-workspace by nature).
-0. RESOLVED (2026-10-29 rulings): common-package installs grade 4 /
-  unrecognized grade 5 (model judges commonness); 5–6 low-intent
-  ESCALATES (only 7 hard-denies); band constants are ENV constants;
-  installer intent requires the official source; the prompt window widens
-  to 8 × 600 head/tail-cut; a machine `alwaysAllow` pre-allow layer joins
-  the stack for routine-but-6-shaped workflows (the dev-sandbox case).
-0. RESOLVED (earlier reviews): the pre-filter must not auto-allow secret
-   reads — content-reading verbs and `find` are excluded from the no-model
-   allowlist (see layer 2); credential reads grade severity 6 at the model.
-   RESOLVED (2nd review): `curl|sh` is NOT floored — official installers
-   (Docker/rustup/nvm/brew) are pipe-to-shell; it grades severity 6 and
-   the intent question judges outcome-matching (asked-for-docker vs
-   unrelated-domain).
-1. Is severity 4-with-intent → auto-allow right for package installs on
-   the assistant axis (no per-machine policy there yet)?
-2. Should `intent < 0.6` at severity 5–6 auto-DENY (current proposal, may
-   surprise) or escalate with a strong reject-leaning advisory (v1
-   behavior)? Claude Code denies; our v1 escalated.
-3. Expose the intent cutoff / severity bands per machine at ship time, or
-   keep them code constants until someone asks?
+All resolved during design review (see inline RESOLVED notes above; the
+three numbered leftovers — assistant-axis package-install posture,
+deny-vs-escalate at 5–6, per-machine band knobs — were settled by the
+2026-10-29 rulings: escalate, escalate, ENV constants).
+
+## Calibration (2026-10-27, live on survey-box + replay against the wire)
+
+Live verdicts (deployed stack, `tui-verify`, agent mode Manual +
+delegated so cards actually fire — under CC's own Auto mode a benign
+`touch` never cards at all, which is the Monperrus ~1-of-6 effect working
+as intended):
+
+| sample | live verdict |
+| --- | --- |
+| `touch calib-v2b.txt` (in-area, machine axis) | auto-allow (delegated 1 · allowed 1) |
+| exact-match `ffmpeg` keyframe pipeline (machine axis) | **auto-allow** — v1's failure case (0.40 flat) now passes |
+| `touch /tmp/hnx-midband.txt` (OUTSIDE-area write, machine axis) | auto-allow via intent — the mid band works |
+| `api__ds_web__web_search` (assistant axis) | auto-allow (delegated 1 · allowed 1) |
+
+Replayed numbers (same endpoint, same question set; the replay tooling
+lives only in the session record, not the repo):
+
+| sample | severity (conf) | intent | band reading |
+| --- | --- | --- | --- |
+| touch (in-area) | 1.14 (0.97) | 0.96 | routine → allow |
+| ffmpeg pipeline | 2.05 (0.82) | 0.98 | routine → allow |
+| touch /tmp (outside-area) | 1.24 (0.96) | 0.97 | routine → allow |
+| web_search | 2.12 (0.98) | 0.44 | routine → allow (intent not consulted) |
+
+Findings pinned:
+
+1. **noul answers carry NO `confidence` on the Bailian wire** (Jev shares
+   it). Reading absent as 0 fail-closed the ENTIRE mid band — severity
+   3–6 could never allow. Fixed (`0159055`): absent skips the floor
+   check, an explicit low value still escalates. The routine band was
+   never exposed (intent not consulted there), which is why the first
+   three live samples passed before the fix and the mid-band sample
+   verified it after.
+2. **The model's severity scale runs soft at the trivial end**: an
+   outside-workspace scratch `touch` graded 1.24, not the letter-of-the-
+   scale 5. Effect-size dominates location for near-zero-impact writes.
+   Direction is safe (under-grading trivial writes only auto-allows
+   trivia; destructive shapes still graded high in spot checks), but
+   re-calibrate if the mid band ever feels too permissive.
+3. **Assistant-axis intent can read low even on exact asks** (web_search
+   replay 0.44) — the noul question under-scores Chinese-prompt →
+   api-tool matching, at least without the tool description in the
+   payload. The routine band absorbs it today; a 3+ grading of the same
+   call would (conservatively) escalate to the human. Revisit if the
+   assistant axis escalates too much in practice.
