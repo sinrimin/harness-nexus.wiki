@@ -2,10 +2,12 @@
 
 > Status: **SHIPPED 2026-09-10** (see §Post-ship notes). Predecessor:
 > `design-phase-9-portal-ui.md` §W6 (the session page the
-> composer lives in). User intent: 优化 Sender 框,功能样式参考智谱清言
-> 风格的 composer(卡片式两行布局:上方多行输入区,下方左侧"+"附件与
-> 权限模式 chip,右侧模型选择、推理力度下拉与圆形发送键),配色与风格
-> 遵循我们自己的 Signal 体系(不照抄参考图的蓝色系)。
+> composer lives in). Design intent: upgrade the Sender frame, with the
+> composer's functional layout modeled on Zhipu Qingyan (智谱清言) — a card
+> of two rows (multi-line input above; below it, "+" attachments and the
+> permission-mode chip on the left, model + reasoning-effort selects and a
+> round send key on the right) — while colors and styling follow our own
+> Signal system (the reference's blue palette is NOT copied).
 > Reference code index: `~/acp-ref/README.md` (the claude-acp-bridge snapshot
 >
 > - adoption notes; the composer screenshot itself is not committed — the
@@ -24,7 +26,7 @@ send) is invisible until it goes wrong.
 
 ```
 ┌──────────────────────────────────────────────────────────┐
-│ 提出后续修改要求                                        ▒ │  ← textarea, autogrow 1→~10 rows
+│ propose follow-up changes                               ▒ │  ← textarea, autogrow 1→~10 rows
 │                                                          │
 ├──────────────────────────────────────────────────────────┤
 │ (context meter · 12.3k/64k)          (model badge)  (▲) │  ← toolbar row

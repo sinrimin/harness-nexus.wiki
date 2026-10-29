@@ -14,8 +14,9 @@
 > `request/header` pins the model, our W3 settings region is the catalog).
 > Post-ship addendum — **dsh LIVE token streaming** (branch
 > `feat/p9-w7-dsh-streaming-tail`): see §"dsh live streaming" at the end.
-> User directive (verbatim intent): 会话不落到平台 —— 会话列表也不需要，所以也
-> 不存在“关闭”一说；就使用各家自带的 resume 以及会话列表。
+> Design ruling: sessions are NEVER persisted platform-side — there is no
+> platform session list either, hence no "close" notion at all; each
+> harness's own resume and session list are used.
 > Supersedes the C5 "no resume" boundary (`design-phase-8-c5.md` §
 > lifecycle) and the W6 session-list source (AcSession rows).
 > References: `design-phase-8-c5.md` (chat transport — unchanged),
@@ -372,8 +373,9 @@ confirmed to fail against the pre-fix fold.
 
 ## #46 addendum (2026-10-13): dsh 0.2.x — session-log v4, NO back-compat
 
-> Status: **SHIPPED on `feat/46-dsh-0.2`**. User directive (verbatim intent):
-> dsh 迭代很快，不做兼容，只按最新的来；不在兼容范围内的客户端不连接（提示升级）。
+> Status: **SHIPPED on `feat/46-dsh-0.2`**. Ruling: dsh iterates fast —
+> no back-compat is kept, only the latest is supported; out-of-range clients
+> are refused at connect with an upgrade hint.
 > Ground truth is now **dsh 0.2.0-rc.2** (npm latest at the time), replacing
 > 0.1.2-rc.1 everywhere in this doc.
 

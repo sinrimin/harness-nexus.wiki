@@ -1,4 +1,4 @@
-# Research: Phase 9 W9 — Sender 功能区（附件 / 权限模式 / 模型选择 / 思考级别）
+# Research: Phase 9 W9 — Sender controls (attachments / permission mode / model picker / thinking level)
 
 > Status: **research complete 2026-09-11**, implementation NOT started. Feeds the
 > W8 design doc's "Deferred" table (`design-phase-9-w8-sender.md`) — the
@@ -16,212 +16,251 @@ Sources verified (all local / pinned):
 | `@agentclientprotocol/sdk` schema                    | wrapper 0.76's bundled SDK | npx cache `dist/schema/types.gen.d.ts`                                                           |
 | portal reference (UI logic)                          | snapshot 2026-09-10        | `~/acp-ref/portal/src/components/{ChatInput,SessionConfigBar}.tsx` + `hooks/useAcpConnection.ts` |
 
+(2026-10-29: this document was originally written in Chinese; translated to
+English in place, content unchanged.)
+
 ## TL;DR
 
-- **模式 / 模型 / 思考级别不需要发明任何协议** — ACP 标准已有整套
-  "session modes & configuration"：`session/new|load|resume` 响应携带
-  `modes` + `configOptions`，切换走 `session/set_mode` /
-  `session/set_config_option`，变更推 `current_mode_update` /
-  `config_option_update`。**三个在用适配器（claude wrapper 0.76、codex-acp
-  0.16、dsh 0.1.2-rc.1）全部实现**（dsh 无 set_mode —— 无权限模式概念）。
-  我们缺的只是把这条链路接到自己的 wire 上。
-- **附件分两类**：图片是 ACP 一等公民（`{type:'image', data, mimeType}`
-  base64 内联块，三适配器都收），文件引用走 `resource_link`（**我们的
-  `promptBlockSchema` 已经有这个 variant 且 daemon 原样转发 —— 纯 UI 缺
-  口**）。音频/嵌入式 blob 资源三适配器都忽略，不做。
-- 建议实现顺序：**A. session-config 选择器（mode/model/effort）→ B. 图片
-  附件 → C. 文件引用（@ mention + workspace picker）**，各自独立可发。
+- **Mode / model / thinking level need no protocol invention** — ACP already
+  has the whole "session modes & configuration" surface: `session/new|load|resume`
+  responses carry `modes` + `configOptions`; switching goes through
+  `session/set_mode` / `session/set_config_option`; changes are pushed as
+  `current_mode_update` / `config_option_update`. **All three adapters in use
+  (claude wrapper 0.76, codex-acp 0.16, dsh 0.1.2-rc.1) implement it** (dsh
+  has no set_mode — no permission-mode concept). What we lack is only wiring
+  that chain onto our own realtime channel.
+- **Attachments split in two classes**: images are ACP first-class
+  (`{type:'image', data, mimeType}` base64 inline blocks, accepted by all
+  three adapters); file references go through `resource_link` (**our
+  `promptBlockSchema` already has that variant and the daemon forwards blocks
+  verbatim — a pure UI gap**). Audio / embedded blob resources are ignored by
+  all three adapters; not doing those.
+- Suggested implementation order: **A. session-config selectors
+  (mode/model/effort) → B. image attachments → C. file references
+  (@ mention + workspace picker)** — each independently shippable.
 
 ---
 
-## 1. ACP 标准面：session modes & configuration
+## 1. The ACP standard surface: session modes & configuration
 
-SDK `types.gen.d.ts`（协议文档 agentclientprotocol.com/protocol/session-modes）：
+SDK `types.gen.d.ts` (protocol docs agentclientprotocol.com/protocol/session-modes):
 
 ```ts
-// 建立响应（session/new | load | resume 都带，均可空）
+// Establish responses (session/new | load | resume all carry these; both optional)
 modes?: { currentModeId: string; availableModes: { id, name, description?, _meta? }[] }
 configOptions?: SessionConfigOption[]
 
 SessionConfigOption = {
   id: string                      // 'mode' | 'model' | 'effort' | 'reasoning_effort' | …
-  name: string                    // 展示名
+  name: string                    // display name
   description?: string
   category?: 'mode' | 'model' | 'model_config' | 'thought_level' | (string)
   type: 'select' | 'boolean'
-  currentValue?: string           // select 的当前值（OPAQUE）
-  options?: { value, name, description?, group?, _meta? }[]   // group = 分组（dsh 按 provider）
+  currentValue?: string           // the select's current value (OPAQUE)
+  options?: { value, name, description?, group?, _meta? }[]   // group = grouping (dsh groups by provider)
   _meta?: …
 }
 
-// 切换（客户端 → agent 的普通 JSON-RPC 请求）
+// Switching (ordinary JSON-RPC requests, client → agent)
 'session/set_mode'          { sessionId, modeId }
-'session/set_config_option' { sessionId, configId, value }    // select: string；boolean: boolean
+'session/set_config_option' { sessionId, configId, value }    // select: string; boolean: boolean
 
-// 推送（session/update 的一种）
+// Pushes (one kind of session/update)
 { sessionUpdate: 'current_mode_update', currentModeId }
 { sessionUpdate: 'config_option_update', configOptions: SessionConfigOption[] }
 ```
 
-要点：
+Key points:
 
-- **option 的 `value` 是 OPAQUE 字符串**。dsh 的 model value 是
-  `JSON.stringify([provider, model])` —— 客户端只做相等比较展示，**绝不能
-  解析或自拼**。
-- 权限卡**不能**切模式：`PermissionOptionKind` 只有
-  `allow_once|allow_always|reject_once|reject_always`，响应只回 `optionId`
-  （wrapper 内部的 `updatedPermissions` 是 Claude SDK 内部事，不上 ACP 线）。
-  我们 `acpPermissionOptionSchema` 的四种 kind 是对的，不用动。
-- `initialize` 响应的 `agentCapabilities.promptCapabilities.{image,audio,
-embeddedContext}` 是**客户端判断附件按钮可不可用的依据**。
+- **An option's `value` is an OPAQUE string.** dsh's model value is
+  `JSON.stringify([provider, model])` — the client only compares for equality
+  when rendering, and must **never parse or compose it itself**.
+- Permission cards **cannot** switch modes: `PermissionOptionKind` is only
+  `allow_once|allow_always|reject_once|reject_always`, and the response only
+  returns `optionId` (the wrapper's internal `updatedPermissions` is Claude
+  SDK internals, never on the ACP wire). The four kinds in our
+  `acpPermissionOptionSchema` are correct — no change needed.
+- `initialize`'s response `agentCapabilities.promptCapabilities.{image,audio,embeddedContext}`
+  is **what the client uses to decide whether the attachment button is available**.
 
-## 2. 适配器支持矩阵
+## 2. Adapter support matrix
 
-| 能力                      | claude wrapper 0.76.0                                                                                                                                | codex-acp 0.16.0                                                                                          | dsh-acp 0.1.2-rc.1                                                                                                  |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `modes` + `set_mode`      | ✅ `default`(Manual)/`acceptEdits`/`plan`/`auto`（+`bypassPermissions` 仅当非 root 或 `IS_SANDBOX`；`dontAsk` 可解析但不进列表）                     | ✅ `read-only`/`auto`/`full-access`（approval+sandbox preset；untrusted 项目显示 read-only 以便信任升级） | ❌ **无**（权限模式不上 ACP）                                                                                       |
-| mode 也作为 configOption  | ✅ id=`mode`                                                                                                                                         | ✅ id=`mode`（名 "Approval Preset"）                                                                      | ❌                                                                                                                  |
-| model 选择                | ✅ id=`model`，来自 SDK model infos（含 context hint 归一化）                                                                                        | ✅ id=`model`，来自 models_manager presets（`show_in_picker` 过滤）                                       | ✅ id=`model`，**provider 分组**（`group` 字段），value=JSON `[provider,model]`                                     |
-| 思考级别                  | ✅ id=`effort`，category `thought_level`，选项 = 当前模型 `supportedEffortLevels` + `default` 行；**持久化到 settings**（per-model `modelSettings`） | ✅ id=`reasoning_effort`，仅当 preset 支持 >1 档                                                          | ✅ id=`reasoning_effort`，**按当前模型动态**（`llm.resolveModelInfo().reasoning.efforts`），`''` = Provider default |
-| 切换后推送                | ✅ `config_option_update` / `current_mode_update`                                                                                                    | ✅                                                                                                        | ✅（另有 topology 变化自发推送）                                                                                    |
-| 换 model 的联动           | 重建 effort 选项；`auto` 模式在模型不支持时回落 `acceptEdits` 并提示                                                                                 | —                                                                                                         | **按 turn 钉死**：prompt 入场时 snapshot `selection`，切换只影响下一 turn                                           |
-| 图片 prompt               | ✅ base64 + **http(s) URL** 两种                                                                                                                     | ✅ base64（转 data URL）                                                                                  | ✅ 仅 base64，png/jpeg/webp/gif，**canonical base64 严格校验**且要求当前路由支持图片（否则 invalid_params）         |
-| `promptCapabilities`      | `{image:true, embeddedContext:true}` 静态                                                                                                            | `{image:true, embeddedContext:true}` 静态                                                                 | `{image: 动态}`（按 provider+model 探测）+ `audio:false`                                                            |
-| resource_link（文件引用） | → `[@name](uri)` 文本链接（agent 自己用 Read 工具取）                                                                                                | → `[@name](uri)` 文本                                                                                     | → `[resource_link name=… uri=…]` 文本标记（**最弱**：不会自动读）                                                   |
-| resource(text) 嵌入       | ✅ `<context ref=…>` 注入                                                                                                                            | ✅ 同                                                                                                     | ❌ 不收                                                                                                             |
-| 音频 / resource(blob)     | 忽略                                                                                                                                                 | 忽略                                                                                                      | 拒绝/忽略                                                                                                           |
+| Capability               | claude wrapper 0.76.0                                                                                                                               | codex-acp 0.16.0                                                                                          | dsh-acp 0.1.2-rc.1                                                                                                  |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `modes` + `set_mode`     | ✅ `default`(Manual)/`acceptEdits`/`plan`/`auto` (+`bypassPermissions` only when non-root or `IS_SANDBOX`; `dontAsk` resolvable but not listed)     | ✅ `read-only`/`auto`/`full-access` (approval+sandbox presets; untrusted projects get read-only shown so trust can be upgraded) | ❌ **none** (permission modes are not on ACP)                                                                       |
+| mode also a configOption | ✅ id=`mode`                                                                                                                                        | ✅ id=`mode` (named "Approval Preset")                                                                    | ❌                                                                                                                  |
+| model selection          | ✅ id=`model`, from SDK model infos (incl. context-hint normalization)                                                                              | ✅ id=`model`, from models_manager presets (`show_in_picker` filter)                                      | ✅ id=`model`, **grouped by provider** (`group` field), value=JSON `[provider,model]`                               |
+| thinking level           | ✅ id=`effort`, category `thought_level`, options = current model's `supportedEffortLevels` + a `default` row; **persisted to settings** (per-model `modelSettings`) | ✅ id=`reasoning_effort`, only when the preset supports >1 level                                          | ✅ id=`reasoning_effort`, **dynamic per current model** (`llm.resolveModelInfo().reasoning.efforts`), `''` = provider default |
+| push after switch        | ✅ `config_option_update` / `current_mode_update`                                                                                                   | ✅                                                                                                        | ✅ (plus spontaneous pushes on topology changes)                                                                    |
+| model-switch coupling    | rebuilds effort options; `auto` mode falls back to `acceptEdits` with a notice when the model doesn't support it                                     | —                                                                                                         | **pinned per turn**: `selection` snapshotted when the prompt arrives; a switch only affects the next turn           |
+| image prompts            | ✅ base64 + **http(s) URL** both                                                                                                                    | ✅ base64 (converted to data URL)                                                                         | ✅ base64 only, png/jpeg/webp/gif, **strict canonical-base64 validation** and the current route must support images (else invalid_params) |
+| `promptCapabilities`     | `{image:true, embeddedContext:true}` static                                                                                                         | `{image:true, embeddedContext:true}` static                                                               | `{image: dynamic}` (probed per provider+model) + `audio:false`                                                      |
+| resource_link (file ref) | → `[@name](uri)` text link (the agent reads it itself via the Read tool)                                                                            | → `[@name](uri)` text                                                                                     | → `[resource_link name=… uri=…]` text marker (**weakest**: nothing reads it automatically)                         |
+| resource(text) embedding | ✅ injected as `<context ref=…>`                                                                                                                    | ✅ same                                                                                                   | ❌ not accepted                                                                                                     |
+| audio / resource(blob)   | ignored                                                                                                                                             | ignored                                                                                                   | rejected/ignored                                                                                                    |
 
-模式语义备忘（UI 文案用）：
+Mode semantics memo (for UI copy):
 
-- claude：`default`="Manual"（总要询问）、`acceptEdits`（自动接受文件编辑）、
-  `plan`（先出计划）、`auto`（Claude 自己决定权限）、`bypassPermissions`
-  （全放行，root 下默认不出现 —— **数据驱动渲染即可，我们不用自己挡**）。
-- codex：`read-only` / `auto`（workspace 沙箱）/ `full-access`
-  （`:danger-no-sandbox`）。
-- 危险方向（auto/full-access/bypass）建议 confirm-first（W8 设计里已有此
-  结论：削弱门禁近似破坏性操作）。
+- claude: `default` = "Manual" (always asks), `acceptEdits` (auto-accept file
+  edits), `plan` (plan first), `auto` (Claude decides permissions itself),
+  `bypassPermissions` (allow everything; not offered under root by default —
+  **render from the data, we add no blocking of our own**).
+- codex: `read-only` / `auto` (workspace sandbox) / `full-access`
+  (`:danger-no-sandbox`).
+- Dangerous directions (auto/full-access/bypass) should confirm-first (the W8
+  design already concluded this: weakening the gate approximates a destructive
+  action).
 
-## 3. portal 参考的实现模式（claude 有、附件没有 —— 与用户判断一致）
+## 3. The portal reference's implementation pattern (has config, no attachments — matches the earlier assessment)
 
-`SessionConfigBar.tsx` + `useAcpConnection.ts`：
+`SessionConfigBar.tsx` + `useAcpConnection.ts`:
 
-- 数据从 session/new/load/resume/fork **响应**读 `modes` + `configOptions`；
-  三个 select 按 `category` 定位（`model` / `thought_level` / `mode`），
-  mode 项缺失时回退用 `modes.availableModes` 构造。
-- 切换 = 发 `session/set_config_option` / `session/set_mode`，**乐观更新本地
-  state**，agent 的响应/推送再确认或纠正（`config_option_update` 全量替换
-  options、`current_mode_update` 只改 currentModeId）。
-- effort 有个 trick：**会话建立时检测并一次性切到 max**（Anthropic 不持久化
-  max，响应总是 "default"）。⚠️ **不抄** —— 这是该产品的偏好，不是通用行
-  为；我们展示真实值即可。
-- @ 文件引用是 `FileMentionPopover`（固定定位浮层 + 光标触发），发送的是
-  resource_link；**没有图片/上传附件 UI**（所以参考项目无附件逻辑）。
+- Data read from the session/new/load/resume/fork **responses**: `modes` +
+  `configOptions`; the three selects are located by `category` (`model` /
+  `thought_level` / `mode`), with a fallback that builds the mode control from
+  `modes.availableModes` when the mode item is missing.
+- Switching = send `session/set_config_option` / `session/set_mode` with an
+  **optimistic local-state update**; the agent's response/push then confirms
+  or corrects (`config_option_update` fully replaces options;
+  `current_mode_update` only changes currentModeId).
+- One effort quirk: **detected at session establishment and switched to max
+  once** (Anthropic doesn't persist max; the response always says "default").
+  ⚠️ **Do not copy** — that is the product's preference, not a universal
+  behavior; we simply show the true value.
+- @ file references use a `FileMentionPopover` (fixed-position floating layer
+  + cursor trigger) and send resource_link; **there is no image/upload
+  attachment UI** (hence the reference project has no attachment logic).
 
-## 4. 我们侧的现状与缺口
+## 4. Our side: current state and gaps
 
-已具备（比预想多）：
+Already in place (more than expected):
 
-- `promptBlockSchema`（shared/realtime.ts）已含 `text` + `resource_link` 两
-  variant；daemon `runPrompt` 把 blocks **原样**发给 `session/prompt` ——
-  文件引用今天端到端就是通的，只缺 UI。
-- socket.io `maxHttpBufferSize` 已是 8MB（`SOCKET_MAX_HTTP_BUFFER`）——
-  base64 图片放得下（单图 ≤4MB 原图 ≈5.4MB base64）。
-- 权限卡 optionId 逐字透传 + 四种 kind —— 与现行协议一致，无需动。
+- `promptBlockSchema` (shared/realtime.ts) already has `text` + `resource_link`
+  variants; the daemon's `runPrompt` forwards blocks **verbatim** to
+  `session/prompt` — file references are end-to-end working today, only the
+  UI is missing.
+- socket.io `maxHttpBufferSize` is already 8MB (`SOCKET_MAX_HTTP_BUFFER`) —
+  base64 images fit (a single ≤4MB original ≈ 5.4MB base64).
+- Permission-card optionIds pass through verbatim + the four kinds — matches
+  the current protocol, nothing to change.
 
-缺口（按层）：
+Gaps (by layer):
 
-| 层     | 现状                                                                                                                                                          | 需要                                                                                                                                                                                                                                                                                                            |
-| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| shared | `promptBlockSchema` 无 `image` variant；`chatStreamEventSchema` 无 config 类事件；ready schema 无 caps                                                        | +image 块（带尺寸上限）；+`session_config` 事件（modes+configOptions 全量快照，last-wins）；+`chat:config.set` 请求（mode/option 二合一或两个）；ready +`promptCapabilities`                                                                                                                                    |
-| daemon | session/new/load/resume 响应只读 `sessionId`；`mapAcpUpdate` 对 `current_mode_update`/`config_option_update` 落到 `raw`；initialize 不捕获 promptCapabilities | 捕获 modes/configOptions → ready 事件带上 + 发一条 `session_config` 流事件（进 history ring，resync 免费回放）；两个 update 映射为 `session_config`（合并后全量推）；`chat:config.set` → `conn.request('session/set_mode'/'session/set_config_option')`；initialize 捕获 `agentCapabilities.promptCapabilities` |
-| server | 无对应 /app handler；`onStream` 校验白名单需要新事件 kind                                                                                                     | `/app` `chat:config.set`（校验 + 转发 /ctl，owner 门禁同其它 chat handler）；新事件 kind 放行                                                                                                                                                                                                                   |
-| web    | fold 的 user 行是**纯文本**（`{row:'user', text}`，resource_link 折成 `[name]`）；composer 无附件/选择器控件                                                  | fold user 行改 blocks 模型（文本 + 图片缩略图 chip + 文件 chip）；composer `+` 菜单（图片上传/文件引用）+ mode/model/effort 三个 select（数据驱动，idle 时才可切）                                                                                                                                              |
+| Layer  | Current state                                                                                                                         | Needed                                                                                                                                                                                                                                            |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| shared | `promptBlockSchema` has no `image` variant; `chatStreamEventSchema` has no config events; ready schema has no capabilities                                            | +image block (with size caps); +`session_config` event (full modes+configOptions snapshot, last-wins); +`chat:config.set` request (one shape for mode/option, or two); ready +`promptCapabilities`                                                                                  |
+| daemon | session/new/load/resume responses only read `sessionId`; `mapAcpUpdate` drops `current_mode_update`/`config_option_update` into `raw`; initialize doesn't capture promptCapabilities | capture modes/configOptions → carry them on the ready event + emit one `session_config` stream event (enters the history ring, so resync replays it for free); map the two updates to `session_config` (merged, full push); `chat:config.set` → `conn.request('session/set_mode'/'session/set_config_option')`; capture `agentCapabilities.promptCapabilities` at initialize |
+| server | no corresponding /app handler; `onStream`'s validation allowlist needs the new event kind                                             | `/app` `chat:config.set` (validate + forward to /ctl, same owner gating as the other chat handlers); allow the new event kind                                                                                       |
+| web    | the fold's user row is **plain text** (`{row:'user', text}`, resource_link folded to `[name]`); the composer has no attachment/selector controls | switch the fold user row to a blocks model (text + image thumbnail chips + file chips); composer `+` menu (image upload / file reference) + mode/model/effort selects (data-driven, switchable only when idle)                                      |
 
-## 5. 方案（建议的 W9 切分）
+## 5. The plan (suggested W9 slicing)
 
-### A. session-config 选择器（mode / model / effort）
+### A. session-config selectors (mode / model / effort)
 
-wire（一次加齐）：
+Wire (add in one pass):
 
-1. shared：`sessionModeStateSchema` / `sessionConfigOptionSchema`（镜像 ACP
-   形状，尺寸上限：≤32 options、字符串 ≤256 等）；`chatStreamEventSchema` 加
-   `{kind:'session_config', modes?, configOptions?}`；浏览器→server
-   `chat:config.set {sessionId, modeId?} | {sessionId, configId, value}`；
-   `chatSessionReadyEventSchema` 加 `promptCapabilities`（后续 B 用）。
-2. daemon：establish 响应读取 modes/configOptions（new/load/resume 三臂）→
-   ready + `session_config` 事件（**push 进 history ring**，resync/刷新即恢
-   复选择器状态）；`current_mode_update`/`config_option_update` → 合并出全量
-   `session_config`；`chat:config.set` handler → 转发 ACP 请求（错误走 ack）。
-3. server：`/app` handler 校验转发（owner-only，同 message.send 的门禁形
-   状）；`onStream` 放行新 kind。
-4. web：fold state + `config`（last-wins）；composer 工具栏左侧三个小 select
-   （或 chip+popover）：
-   - **数据驱动渲染**：`category==='mode'`（或 modes 回退）→ 权限 chip；
-     `category==='model'` → 模型；`category==='thought_level'` → 思考级别。
-     没有 就不渲染（dsh 无 mode chip；effort 依模型动态出现）。
-   - 选项名/描述直接用 agent 给的（英文原样，符合 i18n 规则里
-     wire-value-英文 的例外 —— mode/model id 是协议值；也可加 id→本地化
-     label 映射表作增强）。
-   - value 当 OPAQUE key 用；dsh 的分组用 `<Select group>` 或分组 label。
-   - **turnActive 时禁用**（dsh 按 turn 钉 selection；也避开 busy 竞态），
-     乐观更新 + `session_config` 推送纠正（portal 同款）。
-   - 危险模式（id ∈ {bypassPermissions, full-access, auto}）confirm-first。
-   - 与 W3 RuntimeConfig 的关系：**正交可组合** —— W3 是机器级默认（落
-     settings/config.toml/settings.yaml），会话内切换只影响本 channel 的后
-     续 turn；新会话仍从机器默认出发。resume 的会话 currentValue 反映其钉
-     死的模型（W7 的 stale-model 标注逻辑不受影响）。
+1. shared: `sessionModeStateSchema` / `sessionConfigOptionSchema` (mirroring
+   the ACP shapes, with size caps: ≤32 options, strings ≤256, etc.);
+   `chatStreamEventSchema` gains `{kind:'session_config', modes?, configOptions?}`;
+   browser→server `chat:config.set {sessionId, modeId?} | {sessionId, configId, value}`;
+   `chatSessionReadyEventSchema` gains `promptCapabilities` (used by B later).
+2. daemon: the establish responses read modes/configOptions (new/load/resume
+   arms) → ready + a `session_config` event (**pushed into the history ring**,
+   so resync/refresh restores the selectors' state for free);
+   `current_mode_update`/`config_option_update` → merged into a full
+   `session_config`; a `chat:config.set` handler → forwards the ACP request
+   (errors go through the ack).
+3. server: the `/app` handler validates and forwards (owner-only, same gating
+   shape as message.send); `onStream` allows the new kind.
+4. web: fold state + `config` (last-wins); three small selects on the
+   composer toolbar's left (or chip+popover):
+   - **Data-driven rendering**: `category==='mode'` (or the modes fallback) →
+     the permission chip; `category==='model'` → model;
+     `category==='thought_level'` → thinking level. Absent → not rendered
+     (dsh has no mode chip; effort appears dynamically per model).
+   - Option names/descriptions used as the agent gives them (English verbatim —
+     fits the i18n rule's wire-values-stay-English exception: mode/model ids
+     are protocol values; an id→localized-label map is a possible enhancement).
+   - value used as an OPAQUE key; dsh's grouping via `<Select group>` or a
+     group label.
+   - **Disabled while turnActive** (dsh pins the selection per turn; also
+     avoids busy races), optimistic updates + `session_config` pushes
+     correcting (same as the portal).
+   - Dangerous modes (id ∈ {bypassPermissions, full-access, auto})
+     confirm-first.
+   - Relationship to W3 RuntimeConfig: **orthogonal and composable** — W3 is
+     the machine-level default (landed in settings/config.toml/settings.yaml);
+     an in-session switch only affects this channel's subsequent turns; a new
+     session still starts from the machine default. A resumed session's
+     currentValue reflects its pinned model (W7's stale-model annotation
+     logic is unaffected).
 
-工作量估计：shared+daemon+server ~1 天（含测试），web ~1 天。
+Effort estimate: shared+daemon+server ~1 day (with tests), web ~1 day.
 
-### B. 图片附件
+### B. image attachments
 
-1. shared：`promptBlockSchema` + `{type:'image', data: base64(≤6MB),
-mimeType: enum(png/jpeg/webp/gif)}`；`chatMessageSendRequestSchema` 的
-   总载荷上限校验（≤6MB/turn，≤4 图）。
-2. daemon：runPrompt 已原样转发 —— 仅需 schema 放行；dsh 拒绝时
-   invalid_params 文案透传给 ack。
-3. web：
-   - composer `+` 菜单 → 图片上传（file input accept 四种 mime）+ **粘贴**
-     - 拖拽（截图流的主路径是粘贴）。
-   - **客户端先行压缩/限边**（canvas 长边 ≤1568px、质量 0.85 重编码）——
-     把 wire 控制在数百 KB，而不是指望 8MB 缓冲；服务端仍设硬上限兜底。
-   - draft 状态加附件 chips（缩略图 + 移除）；fold user 行改 blocks 模型渲染
-     缩略图（点击放大用现有 lightbox 模式或新 Dialog）。
-   - 可用性门禁：ready 的 `promptCapabilities.image === true` 才启用 `+` 图
-     片项（dsh 动态、可能为 false —— UI 如实禁用并提示）。
-4. 历史回放：user blocks 已进 history ring —— 图片以 base64 回放会吃内存
-   （ring ≤2000 项）；dsh 的 transcript 历史不含用户图片（dsh 落盘自己的
-   attachment 词汇），claude 的 load 重放 `user_message_chunk` 也只回文本块
-   —— **可接受**：历史里图片位置显示占位 chip 即可，不追求回放原图。
+1. shared: `promptBlockSchema` + `{type:'image', data: base64(≤6MB),
+   mimeType: enum(png/jpeg/webp/gif)}`; a total-payload cap check on
+   `chatMessageSendRequestSchema` (≤6MB/turn, ≤4 images).
+2. daemon: runPrompt already forwards verbatim — only the schema needs to
+   allow it; when dsh rejects, the invalid_params message passes through to
+   the ack.
+3. web:
+   - composer `+` menu → image upload (file input accepting the four mimes)
+     + **paste** + drag-drop (paste is the main path for screenshot flows).
+   - **Client-side compression/edge-limiting first** (canvas, long edge
+     ≤1568px, re-encode at quality 0.85) — keep the wire at hundreds of KB
+     instead of relying on the 8MB buffer; the server keeps a hard cap as
+     backstop.
+   - draft state gains attachment chips (thumbnail + remove); the fold user
+     row switches to the blocks model to render thumbnails (click-to-enlarge
+     via the existing lightbox pattern or a new Dialog).
+   - Availability gate: the `+` image item is enabled only when ready's
+     `promptCapabilities.image === true` (dsh is dynamic and may be false —
+     the UI disables honestly and says so).
+4. History replay: user blocks are already in the history ring — replaying
+   images as base64 would eat memory (ring ≤2000 items); dsh's transcript
+   history contains no user images (dsh persists its own attachment
+   vocabulary), and claude's load replays `user_message_chunk` with text
+   blocks only — **acceptable**: show a placeholder chip where the image was
+   in history; reproducing the original image on replay is not a goal.
 
-### C. 文件引用（@ mention）
+### C. file references (@ mention)
 
-- wire 已通（resource_link 原样到 agent）。纯 UI：`@` 触发 popover，数据源
-  复用 W6 的 `workspace:list`（daemon 已有、按 cwd 一层懒加载 —— dir-picker
-  同款）；选中插入 `{type:'resource_link', name: basename, uri: file://<abs>}`。
-- 渲染：用户行/流里的 resource_link 显示 `[@name]` mono chip（fold 现有
-  `[${b.name}]` 文本折法升级为 chip）。
-- 预期管理：claude/codex 会把链接交给 agent 自己读（效果最好）；dsh 只是文
-  本标记 —— 文档里写明。
+- The wire already works (resource_link reaches the agent verbatim). Pure UI:
+  `@` triggers a popover, the data source reusing W6's `workspace:list`
+  (already in the daemon, lazy one level per cwd — same as the dir picker);
+  selecting inserts `{type:'resource_link', name: basename, uri: file://<abs>}`.
+- Rendering: a resource_link in user rows/the stream shows as an `[@name]`
+  mono chip (upgrading the fold's current `[${b.name}]` text folding to a
+  chip).
+- Expectation management: claude/codex hand the link to the agent to read
+  itself (best outcome); dsh only gets a text marker — document that.
 
-### 不做 / 以后再说
+### Not doing / later
 
-- 音频附件、resource(blob) 上传（三适配器全忽略）。
-- 嵌入式 text resource 上传（只有 claude/codex 收，dsh 拒绝 —— 等有需求再
-  论，走 C 的 @ 引用已够）。
-- codex `dontAsk`、claude wrapper 的 `providers/list|set|disable`（client
-  托管 LLM 路由 —— 未来可替代 W3 的 settings 写入，另立课题）。
-- portal 的 effort 自动 max trick（产品偏好，不通用）。
+- Audio attachments, resource(blob) uploads (all three adapters ignore them).
+- Embedded text-resource uploads (only claude/codex accept, dsh rejects —
+  revisit on demand; C's @ references already suffice).
+- codex `dontAsk`, the claude wrapper's `providers/list|set|disable`
+  (client-managed LLM routing — could someday replace W3's settings writes;
+  a separate topic).
+- The portal's effort-auto-max trick (a product preference, not universal).
 
-## 6. 风险与开放问题
+## 6. Risks and open questions
 
-- **dsh model 值的 OPAQUE 性**：任何想"显示 provider/model 分列"的冲动都
-  要克制 —— 用 option 的 `group`/`name` 展示，value 只做 key。
-- **ring 内存**：config 事件全量快照（model 列表 ~几十项）每次变化整包推
-  —— 频率低（用户切换/模型拓扑变化），可接受；若 dsh 频繁推再加去抖。
-- **权限模式与 C6**：mode 是会话内削弱门禁的开关；机器级"允许的最低模式"
-  策略留给 C6 权限策略工作（参考 bridge 的 policy-engine 形状）。
-- **图片大小上限**与 `SOCKET_MAX_HTTP_BUFFER`（8MB）联动：文档里写清
-  "单 turn 总量 ≤6MB"的由来（base64 膨胀 1.35x + 余量）。
-- claude wrapper 的 model display 归一化（context hint `[1m]` 后缀等）——
-  我们只展示 `name`，不碰 value，天然规避。
+- **The OPAQUEness of dsh's model value**: resist any urge to "display
+  provider/model in separate columns" — display via the option's
+  `group`/`name`; the value is only ever a key.
+- **Ring memory**: config events are full snapshots (model lists of ~tens of
+  items) pushed whole on every change — low frequency (user switches / model
+  topology changes), acceptable; add debounce if dsh turns out to push often.
+- **Permission modes vs C6**: a mode is an in-session gate-weakening switch;
+  the machine-level "lowest allowed mode" policy belongs to the C6 permission
+  work (see the bridge's policy-engine shape).
+- **The image size cap** interacts with `SOCKET_MAX_HTTP_BUFFER` (8MB):
+  document where "≤6MB total per turn" comes from (base64 inflates 1.35x +
+  headroom).
+- The claude wrapper's model display normalization (the `[1m]` context-hint
+  suffix etc.) — we only display `name`, never touch value; sidestepped
+  naturally.
