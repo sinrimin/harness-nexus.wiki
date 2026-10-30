@@ -342,3 +342,15 @@ the trash fades in and never collides with the status word (6px gap by
 construction). Phone: no reserve and no on-row trash (`pr-3` stays; the
 swipe reveal owns delete). Measured on the §5c.3 rig: trash margin 12px,
 center delta 0.0px, title insets 32/32 desktop and 32/12 phone.
+
+### Review addendum 2 (2026-10-30) — the rail's header band joins the h-12 pin
+
+Both chat rails' header bands (end switcher + refresh) HUGGED their content
+(`py-2.5` + buttons at `--control-h-sm`), which made the band 52px in Signal
+and 45px in BAY against the stream column's FIXED `h-12` (48px) header — the
+two "card headers" misaligned, differently per skin. Both bands now pin to
+`h-12` (`items-center`, no vertical padding): the columns' bottom borders
+read as one line in every skin. Lesson generalized: **a band that must match
+a fixed band must itself be fixed — never height-composited from the
+skin-scaled control tokens** (`--control-h*` is content scale, not band
+scale). Verified Signal/BAY on both chat pages (48↔48, deltas 0.0).
