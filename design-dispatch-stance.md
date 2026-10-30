@@ -81,6 +81,49 @@ concepts. The job schema can REQUIRE the field: a cron dispatch forcing
 | `manual` | overridden to manual | engages (manual needs nothing) |
 | `delegated` | overridden to delegated | REFUSED before open (fail fast) |
 
-## 4. Verification
+## 4. Verification — shipped
 
-(integration tests; filled at ship time)
+Commit `03058ab` on `feat/103-dispatch-stance` (stacks on the unpushed
+#97/#99/#100 stack). Touches `chat.ts` (`delegatedStanceOfferable` — the
+public probe: resolves instance → machine, answers `true` for a missing or
+foreign instance so `open()` keeps its own honest codes, then
+breaker-degraded → false, then the #95 resolver chain), `assistant-dispatch.ts`
+(entry refusal + `stance` on the record + the ready-tap switch — an async
+apply before `onMessageSend`; a refusal or throw there finalizes `failed`
+and explicitly closes the channel, since a `failed` finalize does not
+auto-close the way `done` does), `tools.ts` (the param + description +
+passthrough), and one line in the shared default prompt's dispatch section.
+
+Integration tests (5 new, `assistant-dispatch.test.ts`, 18 total in file;
+server 607, shared 143, typecheck clean):
+
+- forced delegated without a resolvable model → `DISPATCH_APPROVALS_UNAVAILABLE`
+  with NO `chat:session.start` to the daemon (the refusal predates the spawn);
+- forced delegated engages BEFORE the prompt (event order on the daemon:
+  `chat:approvals.set` with the resolved view, then `chat:message.send`) and
+  the run completes normally;
+- forced `manual` overrides a delegated machine default (ctl view
+  `{responder:'manual'}`) and the run completes;
+- a degraded #100 breaker (3 failures) refuses up front; the breaker is a
+  per-owner cooldown, so the test resets with one success;
+- the ready-tap race — the provider deleted between dispatch and ready —
+  finalizes `failed` with `approvals stance delegated unavailable
+  (CHAT_APPROVALS_NO_PROVIDER)` and closes the channel with reason
+  `dispatch`.
+
+Two test-infra notes worth remembering:
+
+- `test/helpers.ts testConfig` was MISSING the two breaker keys —
+  `new ModelCapabilities({threshold: undefined, …})` never trips, which is
+  why the degraded test first "passed" a dispatch. The literal now carries
+  `capabilityBreakerThreshold: 3, capabilityBreakerCooldownMs: 600_000`.
+  (Tests are outside `tsconfig`'s `include: src/**/*`, so no type error ever
+  flagged the incomplete literal.)
+- fire-and-forget closes from earlier tests can land late: assert "THIS
+  channel's close arrived" (collect + waitFor), never "the next close event
+  is mine".
+
+Deployed: server + web rebuilt and rolled on the local verification stack
+(web rebuild because the shared default prompt — one new line — is bundled
+into the web build for the config dialog); container code verified by grep
+and web `index.html` md5 parity with the local dist.
