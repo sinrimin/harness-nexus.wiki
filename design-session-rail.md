@@ -74,10 +74,9 @@ folder icon   video-view                    /root/projects   +
   `relative time · 8-char id` at 11/15.4 mono with a 2px top gap and the status
   word at its right end. Hover stays neutral `--tray/60`; stale rows keep 50%
   opacity and `cursor-default`.
-- The row's **free (right) corners** take `rounded-r-(--radius-well)`; the 2px
-  signal edge stays anchored at x=0. The fill still reaches both rail edges, but
-  it now closes with the same radius token as the plate's current key (6px in
-  Signal, 2px in BAY) instead of reading as a hard rectangle beside it.
+- The row stays **square**. The plate's rounded key and the rail's full-bleed
+  ledger are different scopes (see §2.1); rounding only the free corners was
+  tried in #104 review and read as a defect — reverted.
 
 ### 2.3 List geometry
 
@@ -361,7 +360,7 @@ a fixed band must itself be fixed — never height-composited from the
 skin-scaled control tokens** (`--control-h*` is content scale, not band
 scale). Verified Signal/BAY on both chat pages (48↔48, deltas 0.0).
 
-### Review addendum 3 (2026-10-30, #104) — status on the meta line + the free-corner radius
+### Review addendum 3 (2026-10-30, #104) — status on the meta line; corners stay square
 
 Two review findings against the shipped rail:
 
@@ -373,12 +372,10 @@ Two review findings against the shipped rail:
    readout: the accessible row name is now `title · meta · running` (the word
    is the last text node), and the title line measures the full 236px content
    width with no reservation for the word.
-2. **Square active fill vs the rounded plate key.** The primary nav's current
-   item is an INSET row with the skin radius; the rail's current row is
-   full-bleed. That scope split (menu key vs ledger row) is deliberate, but the
-   right-angle corners read as a different design language in Signal (6px nav
-   vs square row). The row now carries `rounded-r-(--radius-well)`: the left
-   signal edge stays at x=0 and the fill still reaches both rail edges, while
-   the free corners close on the skin's own radius (Signal 6px, BAY 2px — BAY
-   is visually unchanged). Not applied to the left corners: the 2px edge is
-   the anchor and must stay a full-height straight line.
+2. **Square active fill vs the rounded plate key — no change.** The primary
+   nav's current item is an INSET row with the skin radius; the rail's current
+   row is full-bleed. That scope split (menu key vs ledger row) is deliberate.
+   A `rounded-r-(--radius-well)` variant was tried during review: it kept the
+   edge at x=0 but the half-rounded tint read as a defect rather than a
+   reconciliation, so it was reverted. **The row is square in every skin**;
+   the rail's language is the edge + tint, not a card.

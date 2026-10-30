@@ -414,13 +414,20 @@ Fixed in three places:
   stable labelled `Records` / `代审记录` button in both chat page headers
   (machine + platform assistant) whenever a channel is open; the settled-line
   entry became a labelled button beside the summary; the LlmProviders
-  default-models entry is now a proper outline button under the decision
-  field instead of a text link inside the hint.
+  default-models entry is now a proper outline button in the Decision model
+  field's LABEL ROW (`Field aside`) instead of a text link inside the hint.
+  The same dialog was rebalanced around the slot device: every slot —
+  embedding, rerank and decision — now shows a provider select beside a model
+  select (the reserved slots reserve BOTH boxes, disabled, labelled
+  `预留 · 供应商` / `预留 · 模型`), the selects fill their columns, the empty
+  decision pair reads `未设置 · 供应商` / `未设置 · 模型`, and the dialog is
+  `lg` (672px).
 - **Dialog.** Rebuilt from the kit: a stable `Arguments` disclosure ABOVE the
   Well with a rotating chevron (the old show/hide pair swapped sides on
   expand, so the button jumped below the JSON), the metadata line on
-  `role-data-sm`, a labelled Verdict filter toolbar, `EmptyState` for both
-  empty modes, and `DataText` for the tool title/time. The zh title and entry
+  `role-data-sm`, an UNLABELLED Verdict filter (other list filter bars have no
+  label either), `EmptyState` for both empty modes, and `DataText` for the
+  tool title/time. The zh title and entry
   copy are now consistently 代审记录 (was 委托审批记录 in the dialog, 代审 in
   the empty line).
 
