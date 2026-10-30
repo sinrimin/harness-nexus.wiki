@@ -99,14 +99,16 @@ the `RealtimeService.assistantDispatch` export share the records).
 - Sync dispatch sugar (`wait: true` = dispatch + poll∞, cancellable via the
   assistant turn abort chain; bundles the #68 notices into its return —
   a user op mid-wait should surface in the sync result, not only the poll).
-- Permission-card bridge: driven-agent `permission_request` surfaced as the
-  assistant's OWN M3 card (chain the answers through
-  `chat:permission.respond`) — today the model is told via
-  `pendingPermission` and the user answers in the channel tab.
+- Permission-card bridge → **issue #101** (`design-permission-bridge.md`):
+  driven-agent `permission_request` surfaced in the assistant session
+  (answers chain through `chat:permission.respond`) — today the model is
+  told via `pendingPermission` and the user answers in the channel tab.
 - `sessions:read` (P3): daemon-side filtered transcript reads
   (shape/grep/head-tail/offset) for inspecting long driven sessions.
-- Scheduling/cron dispatch — the job queue is the substrate; needs an
-  unattended permission stance first.
+- Scheduling/cron dispatch — the job queue is the substrate; the unattended
+  permission stance precondition is CLOSED by per-dispatch stance (**issue
+  #103**, `design-dispatch-stance.md` — the job passes `delegated` straight
+  to the coordinator).
 - Mobile live-stream presentation for the driven session (modal vs drawer —
   undecided; the card link is same-form on phone today).
 - Sub-agent (Task) cards were never individually verified on the bench.
