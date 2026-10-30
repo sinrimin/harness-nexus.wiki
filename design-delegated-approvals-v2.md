@@ -337,7 +337,9 @@ advisory/resolved events were ephemeral, so the silent allow/deny decisions
   the gate's outcomes now carry `ApprovalVerdictContext` (the raw answers)
   so rows record what the model actually said. Floor rows stay lean; PRE-model
   escalates (no decision model resolved / no one-shot option) record nothing —
-  the human decided alone.
+  the human decided alone. *(The #104 amendment below splits this: an
+  UNAVAILABLE escalate — model missing/timed out/errored — now records the
+  attempt; only the genuinely inapplicable kinds stay silent.)*
 - **humanResponse**: backfilled from the browser answer, the watchdog
   timeout, and daemon-side settles (cancel backstop); the pending card's
   allow-option ids ride the LiveSession (`permissionAllowOptions`), cleared
@@ -366,3 +368,78 @@ on the bench server), and `chat.approvalsReason.*` had been FLAT literal keys
 since v2 shipped — the dot-path lookup could never resolve, so advisory lines
 rendered raw keys (`as never` casts had hidden it); now nested, key union
 unchanged.
+
+## Amendment 2026-10-30 — named fallbacks + the records surface (#104)
+
+### The silent fallback
+
+A real session showed 6 permission cards and 5 audit rows. The server log had
+one `approvals gate (#92) provider call failed: decision model timed out` at
+the 4s budget; that card then waited for the human with **no line on the card
+and no audit row**. `decideApproval`'s pre-model escalates were deliberately
+silent, but they conflated two different things: *delegation was never
+applicable* (no one-shot option — the human was always going to answer) and
+*delegation was attempted and failed* (no model configured / timeout / HTTP
+error / unusable answer). The second kind must not look like the first.
+
+Fixed in three places:
+
+- **The gate names the failure.** `ApprovalGateOutcome`'s escalate arm gains
+  `unavailable?: 'no-model' | 'timeout' | 'http' | 'shape'`; the config-miss
+  branches return `no-model`, the SystemOne catch maps its error kind, and a
+  model answer missing severity/intent is `shape` (an advisory still renders
+  when the present answers support a lean).
+- **The card says why.** A server→room-only stream event
+  `permission_escalated { requestId, reason }` is emitted by both axes when an
+  unavailable escalate happens. The web fold attaches `escalation` to the
+  still-pending card; `PermissionCards` renders one muted line — `Delegated
+  review unavailable: {reason}. Answer this one manually.` — beside the
+  advisory line. The daemon never consumes the event, so no daemon change.
+- **The audit records the attempt.** An unavailable escalate now lands a row
+  (outcome `escalate`, `decidedBy: 'model'`, provider/model/latency) so the
+  count matches the cards and the provenance is visible. `decidedBy: 'model'`
+  keeps its existing meaning — the layer that PARTICIPATED, not the layer that
+  decided (advisory rows already used it that way). Inapplicable pre-model
+  escalates (no one-shot option, floor with no reject) still record nothing.
+  The row does not persist the failure reason; the live card line is the
+  reason's home.
+- **More headroom.** `CHAT_APPROVALS_TIMEOUT_MS` default 4000 → 8000. The
+  observed model calls run in 146–594ms; 4s made one ordinary stall drop a
+  card to manual, and the card stays answerable for the whole budget anyway.
+
+### The records surface
+
+- **Entries.** The only session entry was a 12px icon appended to a muted
+  settled-line, and only in a fold that itself saw a delegated settle. Added a
+  stable labelled `Records` / `代审记录` button in both chat page headers
+  (machine + platform assistant) whenever a channel is open; the settled-line
+  entry became a labelled button beside the summary; the LlmProviders
+  default-models entry is now a proper outline button under the decision
+  field instead of a text link inside the hint.
+- **Dialog.** Rebuilt from the kit: a stable `Arguments` disclosure ABOVE the
+  Well with a rotating chevron (the old show/hide pair swapped sides on
+  expand, so the button jumped below the JSON), the metadata line on
+  `role-data-sm`, a labelled Verdict filter toolbar, `EmptyState` for both
+  empty modes, and `DataText` for the tool title/time. The zh title and entry
+  copy are now consistently 代审记录 (was 委托审批记录 in the dialog, 代审 in
+  the empty line).
+
+### Rig verification
+
+The local bench (§5c.3) got two fixture modes: `ask-permission-once` (an
+`allow_once` card — the gate never answers a persistent allow) and
+`ask-permission-pair` (two cards surface together); a prompt containing
+`slow` titles one card `fixture: slow`. A self-signed HTTPS fake SystemOne
+delays only the slow title. With `CHAT_APPROVALS_TIMEOUT_MS=1200`:
+
+- A pair produced two delegated outcomes: the fast card `allow` by the model
+  (594ms), the slow card `escalate` (1380ms) with the notice line on the card
+  and a row in the audit; leaving it unanswered later settled it as the
+  human timeout (`you: timed out`).
+- The session-scoped dialog opened from the header on the machine page and
+  from the assistant page (empty state), the full-mode dialog opened from the
+  default-models button with the Verdict filter, and `Arguments` stayed above
+  the expanded Well.
+- Signal + BAY desktop and the 412px phone viewport: dialog 380px wide,
+  metadata wraps, status word on the meta line (`open` on a non-current row,
+  `running` on the busy current row), row title got the full width.

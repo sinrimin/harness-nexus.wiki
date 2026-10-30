@@ -64,14 +64,20 @@ folder icon   video-view                    /root/projects   +
 
 - Remove the 8px lamp gutter. Text inset **32px** = folder-name left edge
   (12px header padding + 14px icon + 6px gap). The active edge stays at the far left.
-- Status is a word at the right end of the title line: `running` / `运行中` in
-  `--state-ok-ink`; `open` / `已打开` in `--signal-ink`; nothing when the session has
-  no channel. `open` is only shown on a **non-active** attached row — on the current
-  row the edge + tint already say it. `running` shows on the active row too. The word
-  is real text, so state truth is not color-only.
-- Title 12/16 truncates; meta stays `relative time · 8-char id` at 11/15.4 mono with
-  a 2px top gap; hover stays neutral `--tray/60`; stale rows keep 50% opacity and
-  `cursor-default`.
+- Status is a word at the right end of the **meta line** (#104 moved it off the
+  title line): `running` / `运行中` in `--state-ok-ink`; `open` / `已打开` in
+  `--signal-ink`; nothing when the session has no channel. `open` is only shown on a
+  **non-active** attached row — on the current row the edge + tint already say it.
+  `running` shows on the active row too. The word is real text, so state truth is
+  not color-only.
+- Title 12/16 gets the full row width and truncates; the meta line carries
+  `relative time · 8-char id` at 11/15.4 mono with a 2px top gap and the status
+  word at its right end. Hover stays neutral `--tray/60`; stale rows keep 50%
+  opacity and `cursor-default`.
+- The row's **free (right) corners** take `rounded-r-(--radius-well)`; the 2px
+  signal edge stays anchored at x=0. The fill still reaches both rail edges, but
+  it now closes with the same radius token as the plate's current key (6px in
+  Signal, 2px in BAY) instead of reading as a hard rectangle beside it.
 
 ### 2.3 List geometry
 
@@ -354,3 +360,25 @@ read as one line in every skin. Lesson generalized: **a band that must match
 a fixed band must itself be fixed — never height-composited from the
 skin-scaled control tokens** (`--control-h*` is content scale, not band
 scale). Verified Signal/BAY on both chat pages (48↔48, deltas 0.0).
+
+### Review addendum 3 (2026-10-30, #104) — status on the meta line + the free-corner radius
+
+Two review findings against the shipped rail:
+
+1. **The status word competed with the title.** At a 288px rail a long title
+   plus `running` on the same line truncated the thing the row exists to show.
+   The word now sits at the right end of the meta line (`relative time ·
+   short id`), so the title owns the full width. The active row still shows
+   `running`; `open` still only appears on non-current attached rows. Rig
+   readout: the accessible row name is now `title · meta · running` (the word
+   is the last text node), and the title line measures the full 236px content
+   width with no reservation for the word.
+2. **Square active fill vs the rounded plate key.** The primary nav's current
+   item is an INSET row with the skin radius; the rail's current row is
+   full-bleed. That scope split (menu key vs ledger row) is deliberate, but the
+   right-angle corners read as a different design language in Signal (6px nav
+   vs square row). The row now carries `rounded-r-(--radius-well)`: the left
+   signal edge stays at x=0 and the fill still reaches both rail edges, while
+   the free corners close on the skin's own radius (Signal 6px, BAY 2px — BAY
+   is visually unchanged). Not applied to the left corners: the 2px edge is
+   the anchor and must stay a full-height straight line.
