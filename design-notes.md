@@ -178,3 +178,20 @@ Writes are read-gated by design (client-agent write-tool lessons):
    block to the system prompt — the v0 of the user's validated injection
    mechanism; full bodies stay behind the `notes_get` tool, and vector
    retrieval upgrades the matcher later without touching the contract.
+4. **Built-in MCP service presentation (#106)**: the `notes__` namespace is
+   what the MCP management page shows as its ONE pinned "Built-in tools"
+   service — global, non-modifiable, served in-process. `GET
+   /api/mcp-servers/builtin` returns the display-only descriptor
+   (`server/src/mcp/builtin.ts` is the registry for ALL built-in groups; it
+   is NOT a DB row, and it never enters the `GET /api/mcp-servers` array,
+   which the profile editor / assistants / CLI resolver treat as pickable,
+   referencable rows — the id-based CRUD routes 404 on `builtin`). Delivery:
+   the mcp-config outlet arm is now ALWAYS armed — any profile with an MCP
+   surface (marketplace client-mode emission and the `hnx install` adapters
+   both spawn `hnx mcp serve`) dials `/mcp` and receives the built-in (and
+   `api__`) namespaces; an unreachable outlet degrades in the shim like any
+   failed upstream (warned + skipped), so offline client-dialed setups keep
+   working. Skills-only profiles still emit no `.mcp.json` — built-in tools
+   ride only where an MCP surface already exists (spawning `hnx` for every
+   skills-only install would add a PATH dependency those installs never
+   asked for).
