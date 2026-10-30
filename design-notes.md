@@ -178,20 +178,23 @@ Writes are read-gated by design (client-agent write-tool lessons):
    block to the system prompt — the v0 of the user's validated injection
    mechanism; full bodies stay behind the `notes_get` tool, and vector
    retrieval upgrades the matcher later without touching the contract.
-4. **Built-in MCP service presentation (#106)**: the `notes__` namespace is
-   what the MCP management page shows as its ONE pinned "Built-in tools"
-   service — global, non-modifiable, served in-process. `GET
-   /api/mcp-servers/builtin` returns the display-only descriptor
-   (`server/src/mcp/builtin.ts` is the registry for ALL built-in groups; it
-   is NOT a DB row, and it never enters the `GET /api/mcp-servers` array,
-   which the profile editor / assistants / CLI resolver treat as pickable,
-   referencable rows — the id-based CRUD routes 404 on `builtin`). Delivery:
-   the mcp-config outlet arm is now ALWAYS armed — any profile with an MCP
-   surface (marketplace client-mode emission and the `hnx install` adapters
-   both spawn `hnx mcp serve`) dials `/mcp` and receives the built-in (and
-   `api__`) namespaces; an unreachable outlet degrades in the shim like any
-   failed upstream (warned + skipped), so offline client-dialed setups keep
-   working. Skills-only profiles still emit no `.mcp.json` — built-in tools
-   ride only where an MCP surface already exists (spawning `hnx` for every
-   skills-only install would add a PATH dependency those installs never
-   asked for).
+4. **Built-in MCP service (#106 presentation, #107 profile gating)**: the
+   `notes__` namespace is what the MCP management page shows as its ONE
+   pinned "Built-in tools" service — global, non-modifiable, served
+   in-process. `GET /api/mcp-servers/builtin` returns the display-only
+   descriptor (`server/src/mcp/builtin.ts` is the registry for ALL built-in
+   groups; it is NOT a DB row, and it never enters the
+   `GET /api/mcp-servers` array — the id-based CRUD routes 404 on `builtin`).
+   The profile is the unit of distribution: the tools ride a `/mcp` session
+   ONLY when the profile carries the entry `{ mcpServerId: 'builtin' }` (a
+   profiles-service special-case; the profile editor pins it as an
+   always-available checkbox; an unreferenced session answers `notes__`
+   calls with unknown-tool). mcp-config arms the outlet iff the profile
+   carries outlet-resident entries — a server-dialed row OR the built-in
+   entry (which rides as a name-only `{ id, dialSite: 'server' }` row); the
+   emitter and both install paths (CLI resolver + deploy bundle → the same
+   adapters, which key on `kind === 'mcp'` artifact presence) carry a
+   synthetic server-dialed row for the entry. An unreachable outlet
+   degrades in the shim like any failed upstream. The `api__` namespace
+   keeps its #80 stance (rides every session) — changing that is #80's
+   call, not the notes feature's.
