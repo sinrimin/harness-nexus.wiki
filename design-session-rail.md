@@ -330,3 +330,15 @@ on the rendered app, not the prototype.
 | Suite | web typecheck + 132 tests green; cwd unit tests (7) green |
 | ui-snap | only the `/chat`+`/chat/assistants` family moved (desktop 0.5069%, over the 0.5% budget); sub-0.5% drift on other pages reproduces on an unmodified baseline (time-data drift); family baselines refreshed, re-run all green |
 | Deployed box | web image rebuilt + rolled; container assets contain `session-row` and the container `index.html` md5 equals the local build |
+
+### Review addendum (2026-10-30) — the row's delete geometry
+
+Desktop hover trash (#55 shell, `SessionRow`): the icon rides the row's
+VERTICAL CENTER (`top-1/2 -translate-y-1/2`), keeps the SAME right margin as
+the folder header's `+` (12px `right-3`), and sits inside a slot the row
+reserves for it — `RailSessionRow` carries `md:pr-8` (32px, mirroring the
+32px title LEFT inset), so the title's truncation point never shifts when
+the trash fades in and never collides with the status word (6px gap by
+construction). Phone: no reserve and no on-row trash (`pr-3` stays; the
+swipe reveal owns delete). Measured on the §5c.3 rig: trash margin 12px,
+center delta 0.0px, title insets 32/32 desktop and 32/12 phone.
