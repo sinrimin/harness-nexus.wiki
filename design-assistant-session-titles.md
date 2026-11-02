@@ -64,3 +64,20 @@ Unit tests: the derivation (cleaning, emoji-safe truncation) and the reply
 validator. Rig: a refine round-trip on the fake provider; the rail shows the
 fallback during turn one; a rename during a slow refine pins (the late
 result is dropped).
+
+## Build notes (2026-11-02, shipped)
+
+- The fallback write and the refine both live in `realtime/assistant.ts`
+  `startTurn` (right after the first user row's append) + the pure halves in
+  `assistant/titles.ts` (`deriveFallbackTitle`, `validateRefinedTitle`,
+  `refineSessionTitle`). The refine rides the runner's `buildModel` seam —
+  unit harnesses pin `titleRefine: false` so a scripted single response
+  feeds the TURN, not the refine.
+- Removing the runner's settle-title exposed a latent clobber: settle spread
+  the turn-start session snapshot, which would now overwrite a mid-turn
+  rename (or the refine's own landing). Settle writes onto the LIVE row
+  instead — title ownership stays with whoever wrote it last.
+- Rig round-trip: a fake anthropic endpoint answers the refine's system
+  prompt with a CJK title; the rail showed the refined title end-to-end
+  (browser + socket), and a prompt carrying OSC/ESC noise was accepted,
+  cleaned into the fallback, then refined — protocol-level probes.
