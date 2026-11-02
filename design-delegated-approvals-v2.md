@@ -476,3 +476,19 @@ via the #104 named escalation).
 Verified on the rig: no default → both selects show 模型代审 disabled with
 the reason; default configured → enabled, and the live pick round-trips
 into 模型代审.
+
+**Breaker interplay** (the #100 circuit): a tripped breaker does NOT disable
+the choice — same as the machine axis's switch. Degradation is a 10-minute
+transient that self-heals, the per-card notice states the truth where it
+matters, and the defaults dialog keeps the degraded lamp + 清除重试. Gating
+on `health` was considered and rejected: capabilities are fetched once per
+view (no push for mid-session degradation), so a health-gated choice would
+disable on a stale snapshot and stay disabled after auto-recovery.
+
+Follow-up fix (same issue): the breaker's fast-fail used to reject with
+SystemOne kind `shape`, so the #104 named notice said "unusable answer"
+while the circuit was open — a message that lies twice (no call went out;
+the model may have never mis-answered). The rejection is now kind
+`degraded`, carried through the escalate's `unavailable`, the
+`permission_escalated` event, and the card line ("cooling down after
+repeated failures — recovers automatically").
