@@ -10,11 +10,19 @@
 session_key)`. The key is the stable NATIVE identity with an axis prefix:
 
 - `assistant/<sessionId>`
-- `machine/<machineId>/<nativeSessionId>`
+- `machine/<machineId>/<target>/<nativeSessionId>`
+
+> **Amendment (at build):** the machine key carries the TARGET. Native
+> session ids are only unique within one agent's own store, and listings are
+> per agent INSTANCE — without the segment, one instance's listing would GC
+> a sibling instance's pins on the same machine. The key builders live in
+> `@harness-nexus/shared` (one definition; the web matches GET keys against
+> live rows through the SDK re-export).
 
 Pins survive channel open/close and machine re-enroll (machineId is stable).
-Personal scope (#36 rules). REST: `GET /api/session-pins` + PUT/DELETE per
-key. No cap.
+Personal scope (#36 rules). REST: `GET /api/session-pins` + PUT/DELETE whose
+BODY names the session by axis (the server composes the key — callers never
+assemble one). No cap.
 
 **Orphan pins.** A pin whose native session was deleted agent-side is
 filtered at RENDER (orphanhood is never user-visible) and GC'd
@@ -80,3 +88,19 @@ in a drawer.
 
 Machine-rail rename (agent-owned), pinning a whole cwd group, cross-user
 pins, pin-count caps.
+
+## 6. Build findings (2026-11-02, shipped)
+
+- **`assistant:sessions.sync` now re-pushes the room.** The handler only
+  acked before; emitters that discard the ack (the rail's refreshSessions)
+  never saw a fresh list. Rename was the first flow to depend on it — the
+  PATCH carries no push of its own, so the rail kept the old title until a
+  remount. Found live on the rig.
+- The machine pinned block renders with `border-b` and NO group header; a
+  cwd group whose every row left it disappears entirely (groupSessions only
+  sees the remainder) — correct, the directory is on each pinned row's meta.
+- Deleting a session drops its pin in the same request (assistant service +
+  the native-delete route) — no orphan window even before the next listing.
+- Phone: the agent session header's ⋮ offers ONLY pin/unpin — the viewed
+  session holds a live channel and the daemon would refuse its delete;
+  delete on the phone stays the left swipe on non-current rows.
