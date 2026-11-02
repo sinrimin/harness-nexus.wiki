@@ -450,3 +450,29 @@ delays only the slow title. With `CHAT_APPROVALS_TIMEOUT_MS=1200`:
 - Signal + BAY desktop and the 412px phone viewport: dialog 380px wide,
   metadata wraps, status word on the meta line (`open` on a non-current row,
   `running` on the busy current row), row title got the full width.
+
+### Amendment 2026-11-02 (#108) — the assistant's 模型代审 is availability-gated
+
+Trial finding: with no default decision model configured, the assistant
+still showed 模型代审 as a PICKABLE choice — the live 写操作策略 select
+confirmed and then failed on `ASSISTANT_APPROVALS_NO_PROVIDER`, and the
+config dialog's 初始策略 offered it unconditionally (a saved default then
+escalated every card). The machine axis already rendered its switch DISABLED
+with a reason, so the two axes disagreed about what "unavailable" looks
+like.
+
+Ruling change: the earlier "advertise even when no model resolves — the
+discoverable failure" posture is retired. Both assistant surfaces now gate
+on the #100 capabilities view (`capabilities.decision.configured`,
+registry-revalidated): the choice stays **listed** (the same
+discoverability language as the machine axis's disabled switch) but renders
+**disabled** with 请先在供应商页配置默认决策模型 as the tooltip/field hint.
+Unknown capability state (loading / fetch failed) renders enabled — the
+server's `ASSISTANT_APPROVALS_NO_PROVIDER` refusal stays as the render→pick
+race backstop. The config-dialog save itself remains unvalidated (the
+default is stamped per new session; unavailability then shows at runtime
+via the #104 named escalation).
+
+Verified on the rig: no default → both selects show 模型代审 disabled with
+the reason; default configured → enabled, and the live pick round-trips
+into 模型代审.
