@@ -14,8 +14,16 @@ session_key)`. The key is the stable NATIVE identity with an axis prefix:
 
 Pins survive channel open/close and machine re-enroll (machineId is stable).
 Personal scope (#36 rules). REST: `GET /api/session-pins` + PUT/DELETE per
-key. Orphan pins (the native session was deleted agent-side) are filtered at
-render and GC'd when a listing is computed. No cap.
+key. No cap.
+
+**Orphan pins.** A pin whose native session was deleted agent-side is
+filtered at RENDER (orphanhood is never user-visible) and GC'd
+opportunistically when a listing is computed — but ONLY on a SUCCESSFUL,
+NON-EMPTY listing. An empty result (a failed or degraded daemon listing, an
+offline machine) must never read as "all sessions deleted": one bad listing
+would otherwise wipe every pin for that axis. The accepted trade: a machine
+whose sessions were genuinely all deleted keeps its orphan pins until the
+next non-empty listing — harmless, because render filters them anyway.
 
 Rejected: a column on `assistant_sessions` (cannot serve the machine rail);
 localStorage (per-device, unsynced).
