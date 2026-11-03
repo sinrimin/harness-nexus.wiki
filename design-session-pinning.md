@@ -43,8 +43,10 @@ localStorage (per-device, unsynced).
 The row's existing 30px left inset hosts the pin, mirroring the trash
 reserve on the right:
 
-- PINNED rows: a persistent solid 12px `PinIcon`, muted (pinning is not a
-  connection state — it does not spend the semantic palette).
+- PINNED rows: a persistent solid `PinIcon` at the trash's own 14px
+  (`size-3.5` — the draft said 12px; review caught it reading 2px smaller
+  than the trash/menu beside it), muted (pinning is not a connection state —
+  it does not spend the semantic palette).
 - UNPINNED rows: a faint outline pin appears on row hover.
 - Click toggles (`aria-pressed`); the slot renders NOTHING when unpinned, so
   text never shifts — the same no-shift discipline as the trash reserve.
