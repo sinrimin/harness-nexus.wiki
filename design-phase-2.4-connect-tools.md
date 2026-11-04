@@ -219,7 +219,7 @@ PATCH/DELETE).
 | ------ | ------------------------------------ | ---- | ----------------------------- | --------------------------------------------------- |
 | POST   | `/api/mcp-servers/:id/connect`       | —    | `{ status: McpServerStatus }` | 404 not-found/not-owned; 409 `NOT_PROXY_MODE`       |
 | POST   | `/api/mcp-servers/:id/disconnect`    | —    | `{ status: McpServerStatus }` | 404; (not-in-pool → treat as 404, no separate code) |
-| GET    | `/api/mcp-servers/:id/tools`         | —    | `{ tools: McpToolInfo[] }`    | 404; (not connected → `[]`, not an error)           |
+| GET    | `/api/mcp-servers/:id/tools`         | —    | `{ tools: McpToolInfo[] }`    | 404 not-found/not-visible (#114: visibility-gated); 409 client-dialed; (not connected → `[]`, not an error) |
 | POST   | `/api/mcp-servers/:id/tools/refresh` | —    | `{ tools: McpToolInfo[] }`    | 404; 409 `NOT_CONNECTED`                            |
 
 ```ts
@@ -237,10 +237,23 @@ app.post<{ Params: { id: string } }>('/api/mcp-servers/:id/connect', guard, asyn
 
 `assertProxyOwned` reads the record via `uow.mcpServers.findById`, applies
 `ownsOrAdmin` (404 on miss to avoid leaking existence), and rejects `mode !== 'proxy'`
-with `409 NOT_PROXY_MODE`. A shared helper since all four routes need it (except
-connect needs the proxy check; tools/refresh can rely on the pool — but routing
-all four through the same owned-proxy assert keeps it consistent and avoids
-leaking a direct server's existence via the tools endpoint too).
+with `409 NOT_PROXY_MODE`.
+
+**Amendment 2026-11-04 (#114) — the read/operator split.** The four routes are no
+longer one guard. Tool VIEWING is visibility-gated, not admin-gated:
+`GET /api/mcp-servers/:id/tools` uses `assertServerDialedVisible` — the row must
+exist and be VISIBLE to the caller (global → everyone, personal → owner; a
+stranger's personal row still 404s), plus the same dial-site check. Rationale:
+`toolCount` was always public to the visibility set via `/status`, and a profile
+referencing the server already lists and calls these tools in that caller's own
+`/mcp?profile=` session — hiding the names on the management page guarded nothing.
+The OPERATOR routes keep the owned/admin guard (`assertServerDialedOwned` =
+canManage + dial-site): `connect`/`disconnect` mutate the pool, and `refresh`
+re-dials the upstream — realtime side effects, not reads. The web drawer renders
+Refresh only for managers of the row (the `toolsAdminOnly` note is gone — tool
+names are the visibility set's data). Dial sites in the current code are
+`server`/`client` (`NOT_SERVER_DIALED`); `mode !== 'proxy'` is the Phase 2.4
+original.
 
 **`GET /api/mcp-servers/status`** (existing) is extended only in _return shape_ —
 each entry gains `toolCount`. No new route.
