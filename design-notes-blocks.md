@@ -11,7 +11,7 @@ Tracking issue: #111.
 > (§2.1); tables gain **typed columns** and render-time sort/filter (§2.2);
 > multi-level todos are **reserved** in the schema (§2.1); planner promotion
 > switches from **copy to reference with state write-back** (§6); the
-> planner covers BOTH system notes (待办 + 日程) with real views (§6.3);
+> planner covers BOTH system notes (my-todos + my-schedule) with real views (§6.3);
 > canonical degradations are pinned per type — todos project grouped by
 > status (kanban-like), schedule projects as a **mermaid gantt** (§3); the
 > flatten entry moves into the editor's overflow menu (§5).
@@ -100,11 +100,11 @@ TableData = {
 - Schema ships in P1; sort/filter UI lands with the advanced editor read
   views (P2).
 
-### 2.3 item references (`@文件#块`)
+### 2.3 item references (`@note#block`)
 
 A todo item may reference other content: `refs: { noteId, blockId }[]`.
 Rendering turns each ref into a link that opens the note and scrolls to the
-block. `@人` mentions stay **plain text** in v1 (no user entities). Refs are
+block. `@person` mentions stay **plain text** in v1 (no user entities). Refs are
 JSON-layer metadata: the projection degrades them into the plain text label
 (§3.4). The authoring `@`-picker is P2; the schema and render path ship
 earlier.
@@ -168,9 +168,9 @@ durable records.
 - Per-note mode; basic notes untouched.
 - Advanced editor: block list; per-block header = index + mono type chip +
   block facts + edit toggle + `⋯` menu (move up/down, delete, and — for
-  todos/schedule — **添加到我的待办/日程**, §6). Add-block palette. Hand
+  todos/schedule — "Add to my todos / Add to my schedule" (§6)). Add-block palette. Hand
   -rolled, Signal kit language; drag reorder P2.
-- 「转为基础模式」 lives in the editor's `⋯` overflow menu as a destructive
+- The flatten entry ("Switch to basic mode") lives in the editor's `⋯` overflow menu as a destructive
   menu item** (the danger color budget belongs to confirmations, not
   chrome) — the ConfirmDialog carries the one-way warning: block structure,
   block ids, statuses and refs collapse into flat markdown.
@@ -218,11 +218,11 @@ planner item = { id, text, status, ref: { noteId, blockId, itemId } }
 
 ### 6.3 The planner page: both notes, real views
 
-One planner surface with two tabs (「待办」 and 「日程」):
+One planner surface with two tabs (Todos and Schedule):
 
-- **Todos (the 「待办」 tab)**: **list view** (per-row status control, inline refs) and
+- **Todos tab**: **list view** (per-row status control, inline refs) and
   **kanban view** (columns = the block's `states`, drag writes status).
-- **Schedule (the 「日程」 tab)**: **list** (dated rows, days-remaining), **calendar**
+- **Schedule tab**: **list** (dated rows, days-remaining), **calendar**
   (month grid), **gantt** (timeline bars) — gantt lands last (P3).
 - The prototype's planner page shows this shape with P2 markers.
 
@@ -241,12 +241,12 @@ embed refs. Planner write-backs flow through the same services.
 | Phase | Content |
 | --- | --- |
 | P1 | model v2 (status todos, typed table columns, reserved parentId/refs) + `project()`/`parseProjection()` + storage/REST; advanced editor (md/todos/table); native detail rendering with status control; marker-aware splitter; version/annotation regression suite |
-| P2 | `compare` + `schedule` blocks; planner (system notes, reference promotion + write-back, hydration endpoint, 待办 list/kanban + 日程 list/calendar); `notes__block_append`; ref authoring picker; table sort/filter views; drag reorder |
+| P2 | `compare` + `schedule` blocks; planner (system notes, reference promotion + write-back, hydration endpoint, todos list/kanban + schedule list/calendar); `notes__block_append`; ref authoring picker; table sort/filter views; drag reorder |
 | P3 | gantt view; multi-level todos rendering; heading-based smart splitting; calendar integration |
 
 ## 9. Out of scope
 
 Reminders/notifications; external calendar integrations; lossless
 basic↔advanced round-trip; WYSIWYG rich text; block-level permissions;
-collaborative editing; `@人` user entities (text only); in-app mermaid
+collaborative editing; `@person` user entities (text only); in-app mermaid
 rendering (native views are primary).
