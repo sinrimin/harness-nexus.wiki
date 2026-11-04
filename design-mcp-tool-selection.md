@@ -1,6 +1,6 @@
 # Design — per-tool selection for MCP entries in profiles
 
-Issue: [#113](https://github.com/sinrimin/harness-nexus/issues/113) · Status: design (not yet implemented)
+Issue: [#113](https://github.com/sinrimin/harness-nexus/issues/113) · Status: shipped (2026-11-04)
 
 ## Problem
 
@@ -143,6 +143,29 @@ not a profile asset).
   personal profile that references a global server keeps a whole-server entry and sees the
   picker disabled with an explanation, rather than the route surface widening. A pinned entry
   whose tools all vanish upstream stays pinned (harmless, exposes nothing) until edited.
+
+## Implementation notes (as shipped, 2026-11-04)
+
+- The selection types live in `@harness-nexus/mcp-runtime`: `ToolSelection = 'all' | ReadonlySet<string>`
+  and `ToolSelectionMap` (upstream id → selection). Pool semantics: `listTools(undefined)` = every
+  connected upstream (the assistant/operator default — the assistant seam maps its per-id contract to
+  `'all'` per id in `plugins/realtime.ts`); a map — EVEN AN EMPTY ONE — is a closed world, so a profile
+  with zero mcp entries lists nothing (behavior change landed as designed).
+- The shared schemas carry `tools: z.array(z.string().min(1)).min(1).optional()` on BOTH the stored
+  entry shape and the `mcpServerId` input arm — empty pin sets are rejected at the wire, before the
+  service (which dedupes and stores the upstream's own names).
+- Call-side enforcement landed in `UpstreamPool.callTool` (selection param): the rejection is the
+  ordinary `tool not found: <tool> on <server>` error — identical to a genuinely unknown tool, so
+  membership is not leakable from the error shape.
+- Picker availability (design open question 1): overtaken by #114 the same day — `GET /api/mcp-servers/:id/tools`
+  is VISIBILITY-gated (global → everyone), so the Profiles editor's picker fetches for every viewer of
+  the row; the drawer's Refresh stays manager-only (re-dialing is an operator action), but the picker
+  needs no refresh — it reads the connection's cached list.
+- Re-sync affordance (open question 2): deferred — uncheck/recheck in the picker reproduces it; the
+  stored set is only mutated through the profile editor.
+- Tests: `tool-selection-outlet.test.ts` boots a minimal fake streamable-HTTP upstream and drives the
+  whole matrix over `/mcp?profile=` (whole / pinned / call-in-set / call-out-of-set / zero-entry /
+  builtin 'all' / builtin pinned), and `services-profiles.test.ts` pins the dedupe + empty-set rejection.
 
 ## Test matrix
 
