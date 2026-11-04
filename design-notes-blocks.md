@@ -3,8 +3,18 @@
 Deepens the notes pillar (#88, `design-notes.md`). A note in **advanced mode**
 is an ordered list of typed content blocks; the current single-markdown-body
 experience remains as **basic mode**, unchanged. Blocks are structured data —
-that is what makes them honestly interactive (checkable todos, editable
-tables) and addressable by agents. Tracking issue: #111.
+that is what makes them honestly interactive and addressable by agents.
+Tracking issue: #111.
+
+> **v2 revision (2026-11-04, post-prototype review).** Changes from v1:
+> todos switch from a boolean to a **status model** with dynamic states
+> (§2.1); tables gain **typed columns** and render-time sort/filter (§2.2);
+> multi-level todos are **reserved** in the schema (§2.1); planner promotion
+> switches from **copy to reference with state write-back** (§6); the
+> planner covers BOTH system notes (待办 + 日程) with real views (§6.3);
+> canonical degradations are pinned per type — todos project grouped by
+> status (kanban-like), schedule projects as a **mermaid gantt** (§3); the
+> flatten entry moves into the editor's overflow menu (§5).
 
 ## 1. The load-bearing decision: markdown as a projection
 
@@ -15,152 +25,228 @@ contentMd: string       ← derived canonical projection, materialized on save
 
 Invariant: `blocks !== null ⇒ contentMd === project(blocks)`.
 
-Everything downstream keeps consuming `contentMd` and needs **no change**:
+Everything downstream keeps consuming `contentMd` and needs no change:
 feeds and square cards, substring search, the `<system_context>` injection,
-the AI one-shot passes (summarize/revise), the MCP `notes__*` tools, and —
-critically — **annotation anchoring** (quote + contextPrefix/Suffix are
-matched against the projection; the whole re-anchoring machinery rides on it).
+the AI one-shot passes, the MCP `notes__*` tools, and — critically —
+**annotation anchoring** (quote + context matching rides the projection).
 
-The reverse path (markdown → blocks) exists only at three narrow gates, all
-solved by markers (§3): upgrading a basic note, AI revision write-back, and
-agent diff-edit write-back. There is deliberately **no general lossless
-round-trip**.
+The reverse path (markdown → blocks) exists only at narrow gates, all solved
+by markers (§3). There is deliberately **no general lossless round-trip**:
+block-layer metadata that cannot survive plain markdown (item refs, column
+types) degrades honestly on a projection-path edit (§3.4).
 
-`project()` lives in `packages/shared` (zod schemas + the one projection
-implementation) so the server (save path, MCP) and the web (editor preview,
-flatten) cannot drift apart.
+`project()` lives in `packages/shared` — one implementation for server and
+web.
 
 ## 2. Data model
 
 ```ts
-// zod discriminated union — shared is the single source of truth,
-// mirrored as a core domain type (the established note.ts pairing).
 NoteBlock =
-  | { id: string; type: 'markdown'; data: { text: string } }
-  | { id: string; type: 'todos';    data: { title?: string;
-      items: { id: string; text: string; checked: boolean }[] } }
-  | { id: string; type: 'table';    data: { title?: string;
-      columns: string[]; rows: string[][] } }
+  | { id; type: 'markdown'; data: { text } }
+  | { id; type: 'todos';    data: TodosData }     // §2.1
+  | { id; type: 'table';    data: TableData }     // §2.2
   // P2: 'compare' | 'schedule'
 
-Note += {
-  editorMode: 'basic' | 'blocks';
-  blocks: NoteBlock[] | null;   // null ⇔ basic mode
+Note += { editorMode: 'basic' | 'blocks'; blocks: NoteBlock[] | null }
+```
+
+Block and item ids are client-generated short ids, stable across edits —
+markers and planner references key on them. An id that no longer matches
+anything is garbage-collected on re-parse, never an error.
+
+### 2.1 todos — status model with dynamic states
+
+```ts
+TodosData = {
+  title?: string;
+  /** Ordered kanban columns. MUST contain 'todo' and 'done'; the Agent may
+   * preset intermediate states at creation ('doing', 'review', …). */
+  states: string[];            // default ['todo', 'done']
+  items: {
+    id: string;
+    text: string;
+    status: string;            // ∈ states
+    /** Reserved for multi-level todos (P3 rendering). */
+    parentId?: string;
+    /** Real references to other notes' blocks (§2.3). */
+    refs?: { noteId: string; blockId: string }[];
+  }[];
 }
 ```
 
-- Storage: `blocks` as a JSON column on the notes table (the `source`
-  precedent — no migration machinery beyond one column).
-- REST: create/update accept EITHER `contentMd` (basic) OR `blocks`
-  (advanced) in one payload — mutually exclusive, rejected together.
-- Existing rows: `editorMode` defaults to `'basic'`, `blocks` null.
+- `checked: boolean` is **gone**: `status === 'done'` is the single truth.
+  Two-state blocks behave exactly like the old checkboxes.
+- States are per-block vocabulary, ordered — that order IS the kanban column
+  order. `todo` and `done` are mandatory members (first/last by convention);
+  everything between is free.
+- Views (§6.3): **list** (status dropdown per row, inline refs) and
+  **kanban** (drag between state columns writes status).
 
-### Block id discipline
+### 2.2 table — typed columns, view-level sort/filter
 
-Block and item ids are client-generated short ids (nanoid-style, 10–12
-chars). They are stable across edits, which is what markers (§3) and
-provenance references (§6) key on. An id that no longer matches anything is
-garbage-collected on re-parse — never an error.
+```ts
+TableData = {
+  title?: string;
+  columns: { name: string; type?: 'text' | 'number' | 'date' }[];  // default text
+  rows: string[][];
+}
+```
 
-## 3. Markers — block boundaries in plain markdown
+- Sorting and filtering are **render-time view state** — they never mutate
+  block data; the canonical row order is what saves and projects.
+- `number` right-aligns and sorts numerically; `date` sorts chronologically.
+- Column types are JSON-layer metadata: the projection is plain GFM, so a
+  projection-path edit degrades types to text (§3.4).
+- Schema ships in P1; sort/filter UI lands with the advanced editor read
+  views (P2).
 
-Every block projects as an invisible HTML comment immediately followed by the
-block's canonical markdown:
+### 2.3 item references (`@文件#块`)
+
+A todo item may reference other content: `refs: { noteId, blockId }[]`.
+Rendering turns each ref into a link that opens the note and scrolls to the
+block. `@人` mentions stay **plain text** in v1 (no user entities). Refs are
+JSON-layer metadata: the projection degrades them into the plain text label
+(§3.4). The authoring `@`-picker is P2; the schema and render path ship
+earlier.
+
+## 3. Markers and canonical projections
+
+Every block projects behind an invisible marker, which is also the only
+thing the reverse parse splits on:
 
 ```
 <!-- hnx:block id=b1 type=todos -->
-## Follow-ups
-- [x] ship the projection
-- [ ] agent write-back tests
-
-<!-- hnx:block id=b2 type=table -->
-| Aspect | A | B |
-| --- | --- | --- |
-| cost | low | mid |
 ```
 
-- Invisible in every markdown renderer; `AnnotatedMarkdown`'s splitter strips
-  the comments before rendering (a one-line pre-pass).
-- Canonical per-type serialization: todos → `## title` + GFM task list;
-  table → `## title` + GFM table; markdown → text verbatim.
-- The reverse parse splits **only on markers**. Unmarked content between
-  markers (a hand edit, or an agent insertion) becomes/merges into markdown
-  blocks — honest degradation, never silent loss. A destroyed marker
-  degrades that region the same way.
+Unmarked content between markers degrades to markdown blocks — honest
+degradation, never silent loss. Per-type canonical bodies:
+
+### 3.1 todos → grouped task lists (kanban-like in markdown)
+
+Default two-state blocks project as a flat GFM task list (`- [x]` /
+`- [ ]`) — universally rendered. Blocks with extra states project **grouped
+by status**, one `## <state>` heading per state with its task list under it
+— so a grouped block reads like a kanban top-to-bottom in linear markdown. The
+reverse parse reads the headings back as the state list (in order of
+appearance, union with `todo`/`done`) and indentation as `parentId`
+reserved depth.
+
+### 3.2 schedule → mermaid gantt (P2 block)
+
+The schedule block (dated items, no times) projects as a **mermaid `gantt`
+fenced block** — readable everywhere mermaid renders (GitHub, editors); the
+app's native calendar/gantt/list views are the primary surface and do not
+depend on mermaid rendering in-app (deferred). The reverse parse does NOT
+reconstruct a schedule from mermaid source: a `type=schedule` marker whose
+body is gantt code degrades to a markdown block holding it (one-way;
+re-promotion goes through the UI).
+
+### 3.3 table / markdown → plain GFM / verbatim
+
+Tables project as GFM tables (types invisible). Markdown blocks verbatim.
+
+### 3.4 Metadata that does not survive a projection-path edit
+
+Item `refs`, table column `type`s, and schedule structure are JSON-layer.
+An edit arriving as `contentMd` on an advanced note (the agent/AI path)
+re-parses markers and bodies; what cannot be reconstructed degrades:
+refs → plain text, column types → text, schedule → markdown with mermaid
+source. Declared, visible, never silently lost.
 
 ## 4. Version policy: interactive state is content
 
-Toggling a todo checkbox changes the block data, the projection
-(`- [ ]` → `- [x]`), and therefore bumps `contentVersion` + files the
-immutable snapshot — exactly like any body edit. This preserves the
-**snapshot = version content** invariant that annotation re-anchoring and the
-revision loop rely on; a per-toggle version feels noisy only in the history
-UI, which may later coalesce cosmetic versions (presentation concern, not a
-model concern).
-
-Metadata-only rules elsewhere are unchanged: title/tags/status/category edits
-still do not bump.
+Any block-data change — status flips included — re-derives the projection
+and bumps `contentVersion` + files the immutable snapshot. The
+snapshot = version content invariant (annotation re-anchoring) holds.
+Marker-only mode switches mint no version (compare marker-stripped
+content). A planner write-back (§6.2) bumps **both** notes: the source
+(item changed) and the planner (snapshot synced) — the honest cost of two
+durable records.
 
 ## 5. Editor & read side
 
-- **Editor mode is per-note.** Basic notes behave exactly as today (local
-  drafts, version preview, AI summarize — untouched).
-- Advanced editor: a block list; each block renders with a type chip, a
-  per-block menu (move up/down, delete, convert in P2), and a small
-  per-type editor — a markdown block IS the existing textarea experience.
-  An add-block palette (markdown / todos / table) appends. Hand-rolled: no
-  WYSIWYG, no ProseMirror; blocks are styled through the Signal kit
-  (Panel/Well language) so skins keep working. Drag reorder is P2.
-- Advanced → basic: explicit destructive one-way conversion — blocks flatten
-  to the projection markdown behind a confirm dialog. Basic → advanced (v1):
-  the whole body becomes ONE markdown block; heading-based smart splitting
-  is P3.
-- Detail page: advanced notes render blocks natively. Todos are checkable in
-  place (each toggle = the §4 save path); tables render as real tables.
+- Per-note mode; basic notes untouched.
+- Advanced editor: block list; per-block header = index + mono type chip +
+  block facts + edit toggle + `⋯` menu (move up/down, delete, and — for
+  todos/schedule — **添加到我的待办/日程**, §6). Add-block palette. Hand
+  -rolled, Signal kit language; drag reorder P2.
+- 「转为基础模式」 lives in the editor's `⋯` overflow menu as a destructive
+  menu item** (the danger color budget belongs to confirmations, not
+  chrome) — the ConfirmDialog carries the one-way warning: block structure,
+  block ids, statuses and refs collapse into flat markdown.
+- Basic → advanced (v1): whole body → one markdown block; heading-based
+  smart splitting P3.
+- Detail page renders blocks natively; todos rows offer the status control
+  and show refs as links.
 
-## 6. Planner promotion (P2) — "add to my todos / my schedule"
+## 6. Planner — the two system notes (P2)
 
-The scenario: an agent drafts a schedule or a todo list inside a note; the
-owner reviews it and promotes entries into their personal planner.
+### 6.1 Destinations are two per-user system notes
 
-- Destinations are **two lazily-created per-user system notes**:
-  `systemRole: 'todos' | 'schedule'` on the Note, forced `visibility:
-  'private'`, excluded from the square. They are otherwise ordinary notes —
-  they surface in the library, are searchable, and (by design) ride the
-  `<system_context>` injection so the platform assistant sees the owner's
-  planner contextually.
-- Promotion is a **copy**, per entry (with a per-block "promote all"
-  convenience): the entry lands in the system note's matching block with a
-  provenance back-reference
-  `promotedFrom: { noteId, blockId, entryId }`.
-- No live sync afterward — the planner copy is the owner's source of truth
-  for follow-through; the note stays the record of the proposal.
-- The P2 `schedule` block: dated items (no times), rendered as a timeline
-  with days-remaining. **Reminders/notifications are out of scope** for this
-  whole design.
+`systemRole: 'todos' | 'schedule'`, lazily created, forced private, hidden
+from the square; otherwise ordinary notes (searchable, in the library,
+riding `<system_context>` injection — the assistant sees the planner
+contextually by design).
+
+### 6.2 Promotion is a REFERENCE, with state write-back
+
+The promotion unit is the **whole block** (block-menu action; no per-item
+hover). Each item lands in the planner note's matching block as a
+**reference**, not a copy:
+
+```ts
+planner item = { id, text, status, ref: { noteId, blockId, itemId } }
+```
+
+- **Toggling status in the planner writes back to the source note's item**
+  (the normal save path → source version bump), then syncs the planner's
+  stored snapshot (planner version bump, §4). One truth (the source), two
+  projections (source note, planner) — no drift.
+- Live hydration: `GET /api/notes/planner` resolves every ref server-side
+  (one request) and returns current text/status plus a `lost` flag when the
+  source item no longer exists (rendered like a lost annotation; the row is
+  removable). The stored `text`/`status` snapshots exist only so the md
+  projection stays truthful for non-hydrated consumers (agents reading the
+  planner via `notes__get` may see slightly stale text; the source note is
+  the thing to read).
+- Refs are JSON-layer: a projection-path edit of a planner note degrades
+  referenced items to plain items (§3.4).
+- Rationale: a copy forks the work — the owner reviews an agent-drafted
+  plan, promotes it, then revises the source midway and the copy silently
+  diverges. A reference keeps the planner pointing at the source's present
+  state while follow-through happens in the planner.
+
+### 6.3 The planner page: both notes, real views
+
+One planner surface with two tabs (「待办」 and 「日程」):
+
+- **Todos (the 「待办」 tab)**: **list view** (per-row status control, inline refs) and
+  **kanban view** (columns = the block's `states`, drag writes status).
+- **Schedule (the 「日程」 tab)**: **list** (dated rows, days-remaining), **calendar**
+  (month grid), **gantt** (timeline bars) — gantt lands last (P3).
+- The prototype's planner page shows this shape with P2 markers.
 
 ## 7. Agent surface
 
-P1: **unchanged.** `notes__get` returns the projection (markers included);
-`notes__update`'s diff semantics operate on the projection text — markers
-are ordinary text to the matcher, so per-block edits apply cleanly, and
-edits that damage markers degrade per §3. Write-class gating (#79) and the
-`expectVersion` read gate carry over verbatim.
+P1: unchanged — `notes__get` returns the projection (markers included);
+`notes__update` diff semantics operate on projection text; damaged markers
+degrade per §3. `expectVersion` read gate carries over.
 
-P2: `notes__block_append` — append a block (todos first) to a note the caller
-owns. This is the chat→notes action loop: an assistant turn produces
-follow-up items and parks them as an actionable block.
+P2: `notes__block_append` — append a block to an owned note; for todos the
+Agent **presets `states`** (e.g. `['todo','doing','review','done']`) and may
+embed refs. Planner write-backs flow through the same services.
 
 ## 8. Phasing
 
 | Phase | Content |
 | --- | --- |
-| P1 | model + shared `project()` + storage/REST; advanced editor (md/todos/table); native detail rendering with checkable todos; marker-aware splitter; version/annotation regression suite |
-| P2 | `compare` + `schedule` blocks; planner promotion (system notes + web action); `notes__block_append`; drag reorder |
-| P3 | heading-based smart splitting on basic→advanced; calendar-view integration |
+| P1 | model v2 (status todos, typed table columns, reserved parentId/refs) + `project()`/`parseProjection()` + storage/REST; advanced editor (md/todos/table); native detail rendering with status control; marker-aware splitter; version/annotation regression suite |
+| P2 | `compare` + `schedule` blocks; planner (system notes, reference promotion + write-back, hydration endpoint, 待办 list/kanban + 日程 list/calendar); `notes__block_append`; ref authoring picker; table sort/filter views; drag reorder |
+| P3 | gantt view; multi-level todos rendering; heading-based smart splitting; calendar integration |
 
 ## 9. Out of scope
 
 Reminders/notifications; external calendar integrations; lossless
 basic↔advanced round-trip; WYSIWYG rich text; block-level permissions;
-collaborative editing.
+collaborative editing; `@人` user entities (text only); in-app mermaid
+rendering (native views are primary).
