@@ -101,4 +101,7 @@ skip; the patch mechanism stays (test-injectable since #71) for future use.
   stores — `provisionAdapters` only checks bin presence, so a machine with a
   0.79.0 `~/.hnx/acp-adapters` keeps it until the store is wiped (rm + daemon
   restart re-provisions 0.93.0). Old stores simply keep the pre-#71 behavior
-  (capability stripped → flat mixing); nothing breaks.
+  (capability stripped → flat mixing); nothing breaks. **Superseded by
+  #117:** the store is now version-checked against its pins — a daemon on a
+  #117+ CLI re-provisions a drifted store at boot (npx covers the window), so
+  no manual wipe is needed.

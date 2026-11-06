@@ -31,6 +31,22 @@ that are paid per spawn, not per feature:
   BOTH the pinned install and the `npx -y` fallback — upgrading an adapter =
   bump the constant + re-check patch anchors. Resolution order:
   `HN_ACP_COMMAND_*` env override → pinned bin → npx.
+- **Amendment (#117): "complete" means "at the pinned version".** Until #117
+  a store counted as complete when every pinned bin existed — a pin bump
+  keeps the bin name, so stores provisioned before #71 kept
+  claude-agent-acp 0.79.0 until wiped by hand. Now each pinned package's
+  installed `package.json` version must equal its pin: a DRIFTED store
+  re-provisions through the same staging + atomic swap (born patched), and
+  the resolver skips a drifted package's bin — npx with the pinned spec
+  covers the window, so nothing from the drifted store is live when the swap
+  removes it. The boot log line and the ops trail name the drift
+  (`name old → pinned`). Consequences: with the kill switch set, a drifted
+  store is never repaired and npx stays the path — hand-managed adapters
+  belong behind `HN_ACP_COMMAND_*`; and a machine that is offline right after
+  an upgrade needs the registry (npx) until the new store lands, like a
+  freshly enrolled one. The trigger was the client image's machine mode
+  (#118), where the home is a long-lived volume and an image upgrade would
+  otherwise never move the store.
 
 ### Idempotent dist patch set
 
