@@ -82,6 +82,21 @@ register per open view (unregister on unmount/switch):
   → `resync` re-joins the socket and re-pushes ready + history + the ring
   (below) + config + active.
 
+> **Amendment (#119): a channel that died anyway now recovers, not errors.**
+> The honest-error arm above was the wrong default for a pane the user is
+> still holding: a grace-expiry reap (or a server restart — channels are
+> memory-only) while the tab was away leaves the ROW (assistant) / the
+> native session (agent) intact, and both panes can transparently reopen.
+> The assistant recovery escalates a sync `SESSION_NOT_FOUND` ack (which it
+> used to discard, leaving a live-looking pane whose next send toasted the
+> raw code) to `assistant:session.open {sessionId}`; the agent recovery
+> carries the resume arm (`nativeSessionId` + the rail row's `cwd`, falling
+> back to the honest error when either is unknown) so the rejoin→resume
+> fallback reopens the SAME native session. Verified by restarting the
+> server under an open pane on both axes: assistant — auto reopen, next
+> send accepted; agent — same native session id, next turn echoed; no
+> raw-code toasts.
+
 Listeners never need re-attaching (the socket.io-client Socket object
 survives reconnects); only room membership and missed pushes are recovered.
 
