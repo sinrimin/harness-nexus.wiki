@@ -179,12 +179,34 @@ sub-components; adapted from the reference per the research note):
   first-line when settled, expandable full text, "思考中…" placeholder).
 - `tool-card.tsx` + blocks — three-tier resolution (`toolName` → ACP kind →
   generic), error-boundary-wrapped; blocks: ReadBlock (line numbers +
-  highlight + head/tail cap 8 + copy), DiffBlock (pure-text-color diff,
-  `└ +A -R` footer), TerminalBlock (status dot + `[dir] $ cmd` banner +
-  capped output), SearchBlock (grouped matches / path list), IoCard (IN/OUT),
-  and a plain TodoCard. Status colors follow the established state encoding
+  highlight + head/tail cap 8 + copy), TerminalBlock (status dot +
+  `[dir] $ cmd` banner + capped output, ANSI SGR rendered — #121),
+  SearchBlock (grouped matches / path list), IoCard (IN/OUT), and a plain
+  TodoCard. Status colors follow the established state encoding
   (`ok`/`danger`/`warn`); running rows get a subtle pulse, not the reference
   shimmer.
+- `row-header.tsx` (#121) — the ONE disclosure header tool cards, the
+  thinking row and sub-agent rows render: `[lead][chevron] title · summary ⟶
+  readouts [running…]`. It replaced three hand-copied headers that had
+  drifted apart (the thinking row's chevron after its label, a smaller
+  title, a lighter row).
+- `diff-model.ts` + `diff-view.tsx` (#121, replaces DiffBlock) — real line
+  and word diffs (`diff`/jsdiff) with GitLab's structure in the theme's
+  materials: old/new gutters, a sign column, `@@` hunk bands, word marks,
+  syntax colouring via lowlight (the same copy rehype-highlight ships),
+  faint row tints derived from the well inks (`--diff-*`, declared per well
+  so skins carry), neutral hunk bands, the sign column always present
+  (colour is never the only signal). The old "pure text colors, no row
+  backgrounds" rule is retired. Line numbers are only ever real: the hunk's
+  `locations[].line` (claude-agent-acp's PostToolUse hook), the old side
+  derived from the earlier hunks' net growth, a new file 1..N, and an
+  unpositioned snippet shows no gutters. Edit/MultiEdit/Write share one
+  card; every diff item renders; the header carries an exact `+N −M` left
+  of the duration in the state inks.
+- `ansi-text.tsx` + `lib/ansi.ts` (#121) — SGR parsing for terminal output
+  (16/256/truecolour plus attributes; every other sequence dropped, a bare
+  `\r` overwrites the line). Palette: 16 `--ansi-*` tokens; red/green/yellow
+  and the greys are the well inks re-resolved per well; BAY sets LCD hues.
 - `turn-tail.tsx` — muted mono line: duration · tokens · 已取消.
 
 New web deps: `react-markdown`, `remark-gfm`, `rehype-highlight` +

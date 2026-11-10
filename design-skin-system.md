@@ -89,6 +89,8 @@ Frozen: every variable in `apps/web/src/index.css` (surfaces, text, borders, `--
 | `--marginalia-w` | the folio column's width (the slot is the base's; the width is the skin's) |
 | `--label-size(-sm)`, `--data-size(-sm)`, `--readout-size*` | type scale for the three roles (`.role-label`, `.role-data`, `.role-readout`) |
 | `--motion-seat` (180ms) / `--motion-breath` (2.4s) | the two sanctioned motions: a panel seating, a lamp breathing (both zeroed by the global reduced-motion block) |
+| `--ansi-0` … `--ansi-15` (#121) | terminal ANSI palette (16 base colours; 256/truecolour render literal). 1/2/3/7/8/9/10/11/15 ARE the well inks, re-resolved on `[data-surface='well']`, so a skin's LCD inks carry them; the literal hues (0, 4–6, 12–14) are theme-read with a teal-leaning cyan kept clear of the `--signal` hue. BAY sets its LCD hues inside its well |
+| `--diff-add-row/-word`, `--diff-del-row/-word`, `--diff-sign-add/-del`, `--diff-hunk-bg/-ink` (#121) | edit-diff material, derived per well from `--well-ok/--well-fail` via `color-mix`. Strengths are tokens too: `--diff-tint` (light 7%, dark 12%) and `--diff-word-tint` (22%/28%) — a pure-console skin sets `--diff-tint: 0%`; `--diff-add-edge/-del-edge` add an optional 2px rule at a changed row's start |
 
 ### The control scale
 

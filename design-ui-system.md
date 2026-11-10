@@ -63,7 +63,9 @@ The mapping (write cells from this table):
 | count with a denominator (online/total) | `Readout` as a fraction + a qualifier |
 | relative time | mono `12m ago`, absolute time in the title |
 | a command a human runs | `CommandLine` (Well + copy + placeholders checked against real values) |
-| config JSON, diff, terminal output | `Well code` (syntax colours from tokens) |
+| config JSON, terminal output | `Well code` (syntax colours from tokens) |
+| ANSI terminal output (#121) | `Well` + the `--ansi-*` palette (red/green/yellow are the well inks) — never raw `[0m` remnants |
+| a code diff (#121) | `Well` with GitLab's structure (gutters, sign column, `@@` bands, word marks) in token-derived tints (`--diff-*`); the sign column always present — colour is never the only signal; hunk bands neutral, never the accent |
 | explanation, subtitle, empty-state copy | body / hint type, ≤ 68ch |
 
 Two devices look alike and split on one question — **does clicking do something?** `Badge`
