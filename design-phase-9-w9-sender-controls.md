@@ -323,3 +323,29 @@ Design (machine-scoped, mirrors `chatPrewarm`):
   a browser-zoomed desktop lands exactly in that band.
 - The pointer-coarse hit-area overlays in `index.css` are unchanged — they
   key on shape-agnostic selectors (`[data-slot='select-trigger']` etc.).
+
+## #123 — the meter is a ring plus its number
+
+- **A lone ring is not a reading.** At toolbar size the 20px ring (#122)
+  read as a status lamp or a spinner: it named no value, and the trigger had
+  no hover feedback. The inline form is now the **ring plus its percentage**
+  (16px ring, 10px mono tabular figures), with the full figures still in the
+  popover — the composer-footer pattern Cursor uses (`17% context`, opening
+  a panel with `17% Full`, `33.3K / 200K Tokens` and a breakdown bar).
+- **The noun is a container query, not a second device.** `17% context` /
+  `上下文 17%` rides only when the composer's own container is ≥672px — the
+  same threshold that gives the config selects their text values; below it
+  the ring + bare `17%` keeps the toolbar single-row (measured at a 390px
+  viewport: composer 364, meter 48, Send right edge 365, no overflow).
+- **Tone drives both halves.** Neutral, warn above 80 %, danger above 95 %:
+  the ring and the number carry the same `data-tone`; the number uses the
+  text inks (`--state-warn-ink` / `--state-fail-ink`), not the lamp colours.
+  The neutral ring has no colour class and inherits the trigger's
+  `text-muted-foreground hover:text-foreground`, so the whole cluster
+  brightens on hover/focus — the affordance the ring-only trigger lacked.
+- **No new tokens, no new skin hook.** The ring keeps `meter-ring`,
+  `meter-ring-fill` and `data-tone`; BAY's ring rules still paint it (steel,
+  square cap). The percentage is a new `meter-pct` slot for skins that want
+  it; the details popover and its wide bar are unchanged.
+- **Out of scope**: per-category context breakdown (the adapter reports only
+  used/size) and moving the meter into the model selector.

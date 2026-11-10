@@ -357,3 +357,22 @@ at a 900px window the rail (288) plus the plate (198) left ~410px for the
 transcript AND the composer, which is what wrapped the sender toolbar; the
 plate sider and a chat-page takeover were discussed and deliberately left
 out of scope.
+
+## Post-ship update — one rail header row (#123)
+
+The 32px collapse-door band above the rail header is gone. The collapse
+control joins refresh at the header's trailing edge, in the same `h-12` band
+the header was built around, so the rail's first border lines up with the
+stream header's again (measured: both 48px, bottom 178 — delta 0). The group
+is by meaning, not by icon type: the end switcher keeps its **default-end
+star** attached (the star pins the switcher's current value, not the
+session), while refresh acts on the list and collapse is the panel's own
+chrome at the far right.
+
+Long agent names truncate inside the switcher (`min-w-0`, `max-w-32`)
+instead of pushing the right-hand actions out — stress-tested with a
+56-character name: header `scrollWidth == clientWidth` (287), the collapse
+button's right edge stayed inside the band's padding. The phone drawer has
+no collapse control (it closes by scrim, Esc or a pick), so its header ends
+at refresh. The collapsed rail's expand control now sits in the same `h-12`
+band, keeping the shared top line at 48px as well.
