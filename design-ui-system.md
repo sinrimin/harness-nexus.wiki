@@ -66,6 +66,7 @@ The mapping (write cells from this table):
 | config JSON, terminal output | `Well code` (syntax colours from tokens) |
 | ANSI terminal output (#121) | `Well` + the `--ansi-*` palette (red/green/yellow are the well inks) — never raw `[0m` remnants |
 | a code diff (#121) | `Well` with GitLab's structure (gutters, sign column, `@@` bands, word marks) in token-derived tints (`--diff-*`); the sign column always present — colour is never the only signal; hunk bands neutral, never the accent |
+| session telemetry (#124) | the session HUD: one 26px instrument band above the Sender (`data-surface="hud"`), English engraved labels + mono figures; context as a segment bar, tokens/cache as figures, edits as +/− |
 | explanation, subtitle, empty-state copy | body / hint type, ≤ 68ch |
 
 Two devices look alike and split on one question — **does clicking do something?** `Badge`
@@ -87,6 +88,15 @@ dot+word is `Lamp` since #84).
 plus a qualifier in hint type — `2/5` and `3 offline`, not `5 agents`. The qualifier states
 facts (`1 error · 1 down`), never reassurance. A fetch that failed renders **nothing**
 rather than zeros.
+
+**The session HUD (#124).** Chat has one instrument band of its own, directly above the
+Sender: 26px, an always-dark glass in Signal (both modes) and BAY's inverted LCD, with
+**English engraved labels** (`CTX / TOK / CACHE / FILES`) and mono tabular figures. It is
+the one place where English is intentional rather than data — an instrument face, the same
+exception as the nav-group addresses — and it never spends `--signal`. A cell whose source
+reported nothing is absent (no fake zero), and a strip with no cells is absent. The context
+cell opens the shared details popover; the edits cell's title lists the files. Agent
+sessions only: the assistant session keeps the toolbar ring.
 
 **Accent budget — one live thing per screen.** `--signal` is spent in four places only:
 the current bay, the active tab/channel, the one thing that is genuinely live (a working

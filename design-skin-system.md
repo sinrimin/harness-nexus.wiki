@@ -81,7 +81,7 @@ Frozen: every variable in `apps/web/src/index.css` (surfaces, text, borders, `--
 | `--scrim` | overlay base color (alpha at use site: `bg-scrim/50` replaced the last hardcoded `bg-black/50` in shadcn primitives) |
 | `--surface-inverted` / `-ink` / `-dim` | the "well": a surface darker than the page for terminal/code/diff readouts. `-dim` is that window's **secondary ink** — and, by consequence, the only correct tone for depth *inside* a well (§Material) |
 | `--tray` / `--tray-ink` | the neutral step between card and muted (table headers, list feet, row hover, group strips). `--tray-ink` exists because a skin that rebinds ink **inside** a well cannot reach the chip that sits on the tray |
-| `--app-font-sans` / `-mono` / `-display` / `-label` | runtime font hooks — the `@theme inline` layer maps `--font-*` onto them, so a skin swaps families by overriding a variable |
+| `--app-font-sans` / `-mono` / `-display` / `-label` / `-hud` | runtime font hooks — the `@theme inline` layer maps `--font-*` onto them, so a skin swaps families by overriding a variable |
 | `--spine-w`, `--bay-h` | the rack: the spine column's width and the floor height of one bay (§Addresses) |
 | `--panel-pad(-wide)`, `--panel-head-h`, `--table-head-h`, `--row-h`, `--control-h(-sm/-lg)`, `--row-ctl-h`, `--gap(-tight)`, `--touch` | density contract: panel chrome, table headers, rows, and every control's height (§The control scale) |
 | `--radius-panel` / `--radius-well`, `--shadow-panel`, `--press-shift` / `--shadow-press` | material contract. `--press-shift`/`--shadow-press` are **read** by `[data-slot='button']:active`; Signal sets them to zero (no displacement), BAY to 2px (a key that goes down) |
@@ -90,6 +90,7 @@ Frozen: every variable in `apps/web/src/index.css` (surfaces, text, borders, `--
 | `--label-size(-sm)`, `--data-size(-sm)`, `--readout-size*` | type scale for the three roles (`.role-label`, `.role-data`, `.role-readout`) |
 | `--motion-seat` (180ms) / `--motion-breath` (2.4s) | the two sanctioned motions: a panel seating, a lamp breathing (both zeroed by the global reduced-motion block) |
 | `--ansi-0` … `--ansi-15` (#121) | terminal ANSI palette (16 base colours; 256/truecolour render literal). 1/2/3/7/8/9/10/11/15 ARE the well inks, re-resolved on `[data-surface='well']`, so a skin's LCD inks carry them; the literal hues (0, 4–6, 12–14) are theme-read with a teal-leaning cyan kept clear of the `--signal` hue. BAY sets its LCD hues inside its well |
+| `--hud-*` (#124) | the session HUD material: `--hud-h`, label/value sizes, `--hud-bg/-ink/-dim/-edge/-highlight/-rule/-track/-fill`, the three tone inks and `--hud-hover`. Signal sets an always-dark instrument glass **in both modes**; BAY re-points the palette at its LCD window and adds the bezel/square-radius rule in `skin.css`. `--app-font-hud` is the engraved label face (Silkscreen in both skins) |
 | `--diff-add-row/-word`, `--diff-del-row/-word`, `--diff-sign-add/-del`, `--diff-hunk-bg/-ink` (#121) | edit-diff material, derived per well from `--well-ok/--well-fail` via `color-mix`. Strengths are tokens too: `--diff-tint` (light 7%, dark 12%) and `--diff-word-tint` (22%/28%) — a pure-console skin sets `--diff-tint: 0%`; `--diff-add-edge/-del-edge` add an optional 2px rule at a changed row's start |
 
 ### The control scale
@@ -141,8 +142,8 @@ read them):
 | `data-region` | shell | `chrome`, `spine`, `brand`, `nav`, `plate`, `header`, `main`, `signed-in`, `navstrip`, `marginalia`, `watchbar` — empty slots cost 0. The composer's controls are a `data-slot` device (`composer-tools`), not a region: the region list is exactly what the shell renders |
 | `data-nav-group` / `data-nav-heading` | nav items + plate headings | which address an item belongs to (spine bays, plate headings, strip items) |
 | `data-bay-number` | spine + strip items | the bay's number, **rendered from data** — CSS `content:` injection is forbidden |
-| `data-surface` | kit | `panel`, `table`, `tray`, `well`, `readout`, `mesh` — the material class of a block |
-| `data-slot` | kit + shadcn primitives | the device: `panel-header`/`panel-title`/`panel-body`, `table-*`, `lamp`/`lamp-body`/`lamp-word`, `switch`/`switch-thumb`, `select-trigger`/`select-value`/`select-chevron`, `composer-tools`, `page-actions`, `chip`, `meter`/`meter-fill`, `meter-ring`/`meter-ring-track`/`meter-ring-fill`, `copy`, … |
+| `data-surface` | kit | `panel`, `table`, `tray`, `well`, `readout`, `mesh`, `hud` — the material class of a block |
+| `data-slot` | kit + shadcn primitives | the device: `panel-header`/`panel-title`/`panel-body`, `table-*`, `lamp`/`lamp-body`/`lamp-word`, `switch`/`switch-thumb`, `select-trigger`/`select-value`/`select-chevron`, `composer-tools`, `page-actions`, `chip`, `meter`/`meter-fill`, `meter-ring`/`meter-ring-track`/`meter-ring-fill`, `session-hud`/`hud-cell`/`hud-segments`/`hud-seg`, `copy`, … |
 | `data-state` | status devices + controls | the status truth (18 states) and control state (`checked`, …) — styling never rewrites it |
 | `data-tone` | kit | the accent intent, typed per device (`chip`: `default`/`muted`/`live`; `panel`: `default`/`live`; `note`: the status family). A skin that withdraws the accent (LEDGER) maps `live` onto ink — the hook stays, the colour changes |
 | `data-variant` | kit | a material variant **the base intends** (`Button`: `ghost`/`link`/`outline`; `SelectTrigger`: `bare`) — the skin hands back |
