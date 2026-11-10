@@ -349,3 +349,52 @@ Design (machine-scoped, mirrors `chatPrewarm`):
   it; the details popover and its wide bar are unchanged.
 - **Out of scope**: per-category context breakdown (the adapter reports only
   used/size) and moving the meter into the model selector.
+
+## #124 — the session HUD above the Sender
+
+The #123 ring-plus-percentage still read as a widget in the toolbar, not as
+instrumentation. The agent session page now renders a **26px telemetry strip**
+between the queue/todo bands and the Sender card:
+
+```
+CTX ▮▮▯▯▯▯▯▯ 17% 34.1K/200K │ TOK ↑34.1K ↓2.1K │ CACHE 84% │ FILES 3 +42 −7
+```
+
+- **Material**: an always-dark instrument glass in Signal (light AND dark) —
+  deep ground, light ink, a 1px inset top highlight and a hairline edge; BAY
+  repaints it as its inverted LCD window (square radius + bezel). It is the one
+  deliberately inverted band outside a well; `data-surface="hud"` is the hook,
+  and the whole palette/geometry is the `--hud-*` token family. No `--signal`
+  ever enters the HUD (the accent budget stays with the live channel).
+- **Type**: labels are 9px **Silkscreen** (new self-hosted Fontsource face,
+  HUD-only through `--app-font-hud`), values 11px `--app-font-mono` with
+  tabular figures. Labels are **English in both locales** (`CTX / TOK / CACHE /
+  FILES`) — the strip is an engraved instrument face, the same exception as
+  nav-group labels; full sentences live in the accessible names/titles.
+- **Cells**: CTX = ten-segment bar + percentage, with the used/window fraction
+  only when the strip's own container is ≥672px (the same threshold that gives
+  the config selects their text values); activating it opens the shared
+  context-details popover. TOK = session-cumulative input/output. CACHE =
+  `cacheRead / (input + cacheRead + cacheWrite)`, computed only when input and
+  cache-read are known. FILES = distinct edited paths + added/removed lines
+  from the loaded transcript's edit-class tool calls, sub-agent folds included,
+  deduped by path; the title lists the files and marks the count as a lower
+  bound when history is paged or a hunk carried no path.
+- **Honesty**: a cell renders only when its source reported the value (0 is a
+  report, absence is unknown); no data at all ⇒ the strip renders nothing. CTX
+  comes from occupancy; TOK/CACHE come from the daemon's `session_usage`
+  snapshot (see `design-phase-8-c5.md`); FILES is a client walk over the loaded
+  transcript, memoized on a new `toolRevision` in the fold (rows identity
+  changes on every streamed token, so it is the wrong dependency).
+- **Scope**: TOK/CACHE describe the open channel within the daemon run; the
+  ready re-push restores them after a refresh. FILES describes what the loaded
+  transcript can see. Both scopes are spelled out in the cells' titles.
+- **The toolbar ring moves out of the agent page**: one context reading per
+  composer, not two. The assistant session keeps #123's ring (it has no edit
+  stats and no cache). Long history, per-file detail popovers, COST/TURNS cells
+  and persistence across daemon restarts are out of scope.
+- Rig readings (2026-11-10): strip 26px; four cells spread with hairline
+  dividers at 1280; at 900 the fraction drops and the strip fits 388px; at a
+  390px viewport the strip fits 364px with compact padding and still shows all
+  four cells. Rejoin after a refresh restores 300/60/1500/150 tokens from the
+  server snapshot.

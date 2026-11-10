@@ -106,7 +106,8 @@ audit rows, and the permission-request timeout.
 { kind: 'message_delta', delta }                       // ACP agent_message_chunk
 { kind: 'thought_delta', delta }                       // ACP agent_thought_chunk
 { kind: 'tool_call', call: { toolCallId, title?, kind?, status?, locations? } } // tool_call(+_update), upsert by id
-{ kind: 'usage', inputTokens?, outputTokens? }
+{ kind: 'usage', inputTokens?, outputTokens? }  // per-step/per-turn counts, cost, occupancy (see §The semantic stream)
+{ kind: 'session_usage', turns, inputTokens?, outputTokens?, cacheReadTokens?, cacheWriteTokens? }  // #124 derived session totals (daemon UsageLedger)
 { kind: 'permission_request', requestId, toolCall, options[] } // options carry verbatim optionId
 { kind: 'permission_resolved', requestId, outcome: 'selected'|'cancelled'|'timeout', optionId? } // server-emitted
 { kind: 'turn_result', stopReason: 'end_turn'|'cancelled'|'max_tokens'|'refusal' }
@@ -119,6 +120,16 @@ so every viewer's card settles). Live `user_message_chunk` updates are
 dropped daemon-side (the browser echoes optimistically; there is no replay in
 v1). This is the parent doc's semantic stream with the demo's pragmatic ACP
 mapping: stable UI kinds, protocol churn confined to the edge.
+
+**`session_usage` is derived telemetry, not transcript (#124).** The daemon
+emits it after accounting a countable `usage`/`turn_result`, straight from its
+`UsageLedger` — the only component that knows whether a target reports
+cumulative or per-turn usage (clients must never sum the stream themselves).
+Only fields the session ever reported are present (0 is a report, absence is
+unknown). The server keeps the latest snapshot on the live channel and
+re-pushes it inside `chat:session.ready` (first open AND rejoin), so a page
+refresh does not blank the HUD; the event never enters the history ring.
+Scope is the open channel within the daemon run.
 
 ## Server behavior (ChatService)
 
