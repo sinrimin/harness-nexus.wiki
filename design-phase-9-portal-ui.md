@@ -344,3 +344,16 @@ band on screen no skin can reach; the comp has devices for it (`chat.html`):
 Structure, gating and behavior from #12/#13 are unchanged. The general rule this
 follows — bands and lists are composed from kit devices, never hand-rolled — is stated
 in [`design-skin-system.md`](design-skin-system.md) §Devices.
+
+## Post-ship update — the desktop rail collapses (#122)
+
+The desktop session rail (288px, `hidden md:flex`) gains a collapse door at
+its top edge: 288px ↔ a 48px icon column holding the expand toggle, new
+session, and the pinned sessions (#110) as initial tiles (full titles in
+tooltips; the active session's tile carries the signal). The choice persists
+in `localStorage` (`hnx.railCollapsed`) — collapsing is a desk setup, not a
+per-visit gesture. The phone drawer rail is untouched. Motivation, measured:
+at a 900px window the rail (288) plus the plate (198) left ~410px for the
+transcript AND the composer, which is what wrapped the sender toolbar; the
+plate sider and a chat-page takeover were discussed and deliberately left
+out of scope.
