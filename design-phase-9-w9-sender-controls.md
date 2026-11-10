@@ -304,3 +304,22 @@ Design (machine-scoped, mirrors `chatPrewarm`):
 - Rig E2E (2026-10-14): PATCH auto → open → both config surfaces arrive with
   `auto`; cleared → omitted; raw-wrapper control probe resolves `default`
   (proving the delta is ours, not the wrapper's).
+
+## #122 — one meter shape, one toolbar row
+
+- **The context meter is the 20px ring at EVERY size.** The figures-plus-bar
+  arm (`sm:` up) is gone; the figures live in the popover, where they were
+  always complete. The trigger rides `--control-h-sm` with the ring centred,
+  so its optical centre sits exactly on the dropdowns' — a content-height
+  trigger under `items-end` used to sink ~8px below them.
+- **The toolbar never wraps.** The composer is its own `@container`, and
+  below ~672px of it the config selects and the permissions control collapse
+  to their icon squares (the phone shape — the `max-sm` viewport utilities
+  moved to `@max-2xl` container ones), the meter is the bare ring, and
+  Send/Stop take `--touch`. Ground truth for the container (not viewport)
+  rule, measured on the rig: at a 900px window the rail (288) and the plate
+  (198) leave a 390px composer, so the OLD viewport-keyed row wrapped into
+  two (Send alone on its own line) while 780px — no plate — stayed single;
+  a browser-zoomed desktop lands exactly in that band.
+- The pointer-coarse hit-area overlays in `index.css` are unchanged — they
+  key on shape-agnostic selectors (`[data-slot='select-trigger']` etc.).
