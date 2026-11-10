@@ -28,6 +28,20 @@ writers. Field omitted when no row exists (or the target is not
 runtime-managed — hermes/zcode). Old daemons strip the unknown key
 (zod non-strict) — no compatibility break.
 
+## 2a. The group label (#125)
+
+dsh advertises its grouped model options with the managed ROUTE KEY
+(`harness-nexus`) as the group label, so the sender's picker named the
+plumbing instead of the vendor. The same start payload now also carries the
+spec's `providerLabel?: string` (the LLM provider's name at apply time), and
+the daemon-side rewrite relabels the kept dsh options' `group` to it. Option
+VALUES stay the catalog's opaque `["harness-nexus","<id>"]` tuples — dsh
+validates against the key, so only the displayed group changes. Every rewrite
+surface (establishment snapshot, captured-history replay, mid-session
+`config_option_update` resync) rides the same ctx; absent label (no stored
+config / pre-#125 server) keeps the adapter's own group. codex/opencode/pi
+prefixes are internal ids, not user-facing groups, and are never relabeled.
+
 ## 3. Daemon rewrite (`cli/src/daemon/model-options.ts`)
 
 Pure functions, applied at every point adapter options enter our wire:
