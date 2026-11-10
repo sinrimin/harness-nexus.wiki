@@ -376,3 +376,19 @@ button's right edge stayed inside the band's padding. The phone drawer has
 no collapse control (it closes by scrim, Esc or a pick), so its header ends
 at refresh. The collapsed rail's expand control now sits in the same `h-12`
 band, keeping the shared top line at 48px as well.
+
+## Post-ship update — both chat ends share the collapse (#126)
+
+The collapse only reached the agent end: the assistant rail stayed a fixed
+288px with no door, so the end switcher changed the rail's width under the
+same control. The collapsed column and its persisted flag moved out of the
+agent page into a shared chat component (`collapsed-rail.tsx`):
+`useRailCollapsed()` is the ONE preference (the same `hnx.railCollapsed`
+key) for both ends, and `CollapsedRail` takes page-agnostic tiles — each end
+maps its own pinned sessions (`label`, optional `detail` tooltip line,
+`active`). The assistant rail gains the same one-row header (switcher +
+star, spacer, refresh, collapse; the drawer keeps no door), and its pinned
+sessions become the tiles. One behavior fix rode along: the collapsed
+new-session door now follows the expanded rail's gate on both ends (the
+agent's used to ignore the machine-offline state and open a picker that
+could not proceed).
