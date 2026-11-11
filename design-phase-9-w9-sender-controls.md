@@ -350,51 +350,62 @@ Design (machine-scoped, mirrors `chatPrewarm`):
 - **Out of scope**: per-category context breakdown (the adapter reports only
   used/size) and moving the meter into the model selector.
 
-## #124 — the session HUD above the Sender
+## #124 — the session HUD under the Sender's top edge
 
 The #123 ring-plus-percentage still read as a widget in the toolbar, not as
-instrumentation. The agent session page now renders a **26px telemetry strip**
-between the queue/todo bands and the Sender card:
+instrumentation. The agent session page gained a telemetry band, iterated to
+its final shape in review: an **18px strip UNDER the Sender's rounded top
+edge** — the card keeps its full rounded rectangle, the band extends behind
+it, and the card's opaque background cuts the band's bottom into the concave
+corners of a slider-phone body. One `shadow-sm` and one focus ring sit on the
+composer SHELL (whose border box is the union silhouette), so band and card
+share one device's physics; the band carries no shadow or border of its own.
 
 ```
-CTX ▮▮▯▯▯▯▯▯ 17% 34.1K/200K │ TOK ↑34.1K ↓2.1K │ CACHE 84% │ FILES 3 +42 −7
+CTX ▮▮▯▯▯▯▯▯ 17% 34.1K/200K   TOK ↑34.1K ↓1.2K   CACHE 84%   FILES 3 +42 −7
 ```
 
-- **Material**: an always-dark instrument glass in Signal (light AND dark) —
-  deep ground, light ink, a 1px inset top highlight and a hairline edge; BAY
-  repaints it as its inverted LCD window (square radius + bezel). It is the one
-  deliberately inverted band outside a well; `data-surface="hud"` is the hook,
-  and the whole palette/geometry is the `--hud-*` token family. No `--signal`
-  ever enters the HUD (the accent budget stays with the live channel).
-- **Type**: labels are 9px **Silkscreen** (new self-hosted Fontsource face,
-  HUD-only through `--app-font-hud`), values 11px `--app-font-mono` with
-  tabular figures. Labels are **English in both locales** (`CTX / TOK / CACHE /
-  FILES`) — the strip is an engraved instrument face, the same exception as
-  nav-group labels; full sentences live in the accessible names/titles.
-- **Cells**: CTX = ten-segment bar + percentage, with the used/window fraction
-  only when the strip's own container is ≥672px (the same threshold that gives
-  the config selects their text values); activating it opens the shared
+- **Fixed slots**: each cell owns a min-width slot in the fixed order
+  CTX · TOK · CACHE · FILES — a real HUD's gauges don't shuffle when one goes
+  dark; a reading with nothing to report leaves its slot blank. No divider
+  rules between cells (the strip is one glass face); content starts at the
+  corner radius (the section keeps an 8px inline pad).
+- **Material**: an always-dark instrument glass in Signal (light AND dark); a
+  skin repaints it whole — BAY maps the tokens to its inverted LCD window. The
+  hook is `data-surface="hud"`; palette/geometry live on the `--hud-*` tokens.
+  No `--signal` ever enters the HUD (the accent budget stays with the live
+  channel).
+- **Type**: VT323 on BOTH labels and figures (11/14px — the face runs small
+  on the em), rendered with antialiasing off (the full pixel-render recipe;
+  only the WebKit font-smoothing hook actually reaches text rasterisation,
+  other engines keep their AA). Labels are English in both locales
+  (`CTX / TOK / CACHE / FILES`) — an engraved instrument face, the same
+  exception as nav-group labels. VT323 ships no arrows, so TOK's direction is
+  a 5×9 crisp-edges SVG drawn on the digits' own pixel grid.
+- **Cells**: CTX = ten-segment bar + percentage, the used/window fraction only
+  when the strip's container is ≥672px; activating it opens the shared
   context-details popover. TOK = session-cumulative input/output. CACHE =
-  `cacheRead / (input + cacheRead + cacheWrite)`, computed only when input and
+  `cacheRead / (input + cacheRead + cacheWrite)`, only when input and
   cache-read are known. FILES = distinct edited paths + added/removed lines
-  from the loaded transcript's edit-class tool calls, sub-agent folds included,
-  deduped by path; the title lists the files and marks the count as a lower
-  bound when history is paged or a hunk carried no path.
+  from the loaded transcript's edit-class tool calls (sub-agent folds
+  included, deduped by path); counts print whole K above 10k and M at the
+  near-million boundary so pathological diffs still fit one line — exact
+  figures stay in the title.
 - **Honesty**: a cell renders only when its source reported the value (0 is a
   report, absence is unknown); no data at all ⇒ the strip renders nothing. CTX
   comes from occupancy; TOK/CACHE come from the daemon's `session_usage`
-  snapshot (see `design-phase-8-c5.md`); FILES is a client walk over the loaded
-  transcript, memoized on a new `toolRevision` in the fold (rows identity
-  changes on every streamed token, so it is the wrong dependency).
+  snapshot (see `design-phase-8-c5.md`); FILES is a client walk over the
+  loaded transcript, memoized on a new `toolRevision` in the fold.
 - **Scope**: TOK/CACHE describe the open channel within the daemon run; the
-  ready re-push restores them after a refresh. FILES describes what the loaded
-  transcript can see. Both scopes are spelled out in the cells' titles.
+  ready re-push restores them after a refresh. FILES describes what the
+  loaded transcript can see. Both scopes are spelled out in the cells' titles.
 - **The toolbar ring moves out of the agent page**: one context reading per
   composer, not two. The assistant session keeps #123's ring (it has no edit
-  stats and no cache). Long history, per-file detail popovers, COST/TURNS cells
-  and persistence across daemon restarts are out of scope.
-- Rig readings (2026-11-10): strip 26px; four cells spread with hairline
-  dividers at 1280; at 900 the fraction drops and the strip fits 388px; at a
-  390px viewport the strip fits 364px with compact padding and still shows all
-  four cells. Rejoin after a refresh restores 300/60/1500/150 tokens from the
-  server snapshot.
+  stats and no cache). Long history, per-file detail popovers, COST/TURNS
+  cells and persistence across daemon restarts are out of scope.
+- Rig readings (2026-11-11): slots at x 8/269/459/610 on a 768px strip and
+  x 8/113/197/262 at 390px, positions identical with CTX blank; no overflow
+  at 390; rejoin after a refresh restores the token snapshot. The earlier
+  iterations (26px floating strip above the card, Silkscreen labels, hairline
+  dividers, reflowing cells) were replaced in review — the font dependency is
+  gone and the ui-snap font-gate note with it.
