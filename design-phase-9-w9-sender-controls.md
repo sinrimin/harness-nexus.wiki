@@ -394,7 +394,9 @@ and a fixed face — see the honesty bullet.)*
   TOTALS. IN = input + cache read (the prompt side as the provider billed
   it), tooltip carries the two parts; OUT = output + cache write, ditto —
   cache write is absent on many models and reads into OUT only when
-  reported. HIT = `cacheRead / (input + cacheRead + cacheWrite)`, only when
+  reported. Tooltip PARTS print 0 for the unreported (a readable sentence —
+  the cells keep the honest `--`); the zh tooltips say 输入/输出 for the
+  input/output words. HIT = `cacheRead / (input + cacheRead + cacheWrite)`, only when
   input and cache-read are known. REQ = requests (user turns). FILES = distinct edited paths + added/removed lines
   from the loaded transcript's edit-class tool calls (sub-agent folds
   included, deduped by path); counts print whole K above 10k and M at the
