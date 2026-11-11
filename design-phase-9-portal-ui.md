@@ -395,9 +395,10 @@ could not proceed).
 
 ## Post-ship update — the collapsed rail's floating switcher (#127)
 
-Switching sessions at 48px no longer costs the expand round trip: a
-hamburger above the collapsed column's new-session control opens a
-`DropdownMenu` floating beside it, listing the same sessions the expanded
+Switching sessions at 48px no longer costs the expand round trip: the
+session-list glyph (`ListIcon` — the same icon the phone's rail door wears;
+one concept, one icon; the hamburger read as a nav menu) above the collapsed
+column's new-session control opens a `DropdownMenu` floating beside it, listing the same sessions the expanded
 rail would — the agent end's pinned block over its cwd groups (folder
 labels), the assistant end's flat pinned-first list. Rows are two-line
 items (title over a dim mono meta), the ACTIVE session is dotted and
