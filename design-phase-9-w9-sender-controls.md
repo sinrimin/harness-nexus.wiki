@@ -400,12 +400,95 @@ CTX ▮▮▯▯▯▯▯▯ 17% 34.1K/200K   TOK ↑34.1K ↓1.2K   CACHE 84%  
   ready re-push restores them after a refresh. FILES describes what the
   loaded transcript can see. Both scopes are spelled out in the cells' titles.
 - **The toolbar ring moves out of the agent page**: one context reading per
-  composer, not two. The assistant session keeps #123's ring (it has no edit
-  stats and no cache). Long history, per-file detail popovers, COST/TURNS
-  cells and persistence across daemon restarts are out of scope.
+  composer, not two. (The assistant session originally kept #123's ring;
+  #128 — the next section — moved it to the HUD on that page too.) Long
+  history, per-file detail popovers, COST/TURNS cells and persistence across
+  daemon restarts are out of scope.
 - Rig readings (2026-11-11): slots at x 8/269/459/610 on a 768px strip and
   x 8/113/197/262 at 390px, positions identical with CTX blank; no overflow
   at 390; rejoin after a refresh restores the token snapshot. The earlier
   iterations (26px floating strip above the card, Silkscreen labels, hairline
   dividers, reflowing cells) were replaced in review — the font dependency is
   gone and the ui-snap font-gate note with it.
+
+## #128 — the assistant session HUD (2026-11-11)
+
+The platform assistant page adopts the same #124 strip under the Sender's
+top edge. It is the identical component (`SessionHud`) and the identical
+fixed-slot honesty; everything assistant-specific lives in what feeds the
+cells and in the fourth slot's tenant.
+
+- **TOK/CACHE come from the SERVER, not a daemon.** The assistant runs
+  in-process over pi-ai, whose `AssistantMessage.usage` is a required object
+  (input/output/cacheRead/cacheWrite); the turn runner now forwards the cache
+  fields on its per-response `usage` events (the shared schema already
+  allowed them — additive). A `SessionUsageAccumulator`
+  (`server/src/assistant/usage.ts`) lives on the live channel and folds every
+  model response of the turn loop — tool round-trips included — with the
+  daemon-side `UsageLedger`'s semantics: a field rides the snapshot only when
+  it was reported (0 is a report, absence is unknown), `turns` counts user
+  turns (bumped at the prompt's append, so it equals the persisted user rows).
+- **Bypass calls are excluded by construction**: the accounting hook is the
+  TURN's emit path, and the two off-conversation model calls — the background
+  title refine (#109) and the delegated-approvals decision model (#95
+  follow-up) — build their own calls outside it. A rig-style test proves it
+  end-to-end for the refine (identical usage on both scripted replies: the
+  totals must describe exactly one response).
+- **A 0 CACHE field is treated as unknown.** pi-ai normalizes missing cache
+  fields to 0 in several dialects (openai-completions maps
+  `cached_tokens ?? 0`), so 0 cannot be told apart from absent. The
+  accumulator marks cache fields reported only when > 0 — the conservative
+  direction: the CACHE cell stays blank rather than rendering a possibly-fake
+  0%. input/output are genuine reports in every pi-ai dialect, so 0 counts as
+  reported there.
+- **Seeding and lifetime.** A fresh live channel seeds the accumulator from
+  the persisted transcript rows (user rows count turns; each assistant row's
+  `usage` — inputTokens/outputTokens — one recorded response). Cache totals
+  are channel-lifetime: rows do not persist cache fields, so a channel that
+  closes and reopens restores TOK/TOOLS but leaves CACHE honestly blank until
+  the next response reports one. This mirrors the chat axis (daemon-lifetime
+  ledger) with one improvement the assistant's own DB buys it: input/output
+  and turns survive everything. No storage schema changed for this.
+- **Wire.** The derived snapshot rides the #124 `session_usage` event shape
+  verbatim (`sessionUsageSnapshotSchema` — already a member of
+  `chatStreamEventSchema`, which the assistant event family shares; zero
+  shared-schema change). It is emitted after each countable response
+  (JSON-compared, never re-sent unchanged), never enters the reconnect ring
+  or history (derived state — a resync rebuilds the transcript, not the
+  telemetry), and the handshake push `assistant:session.ready` gained an
+  optional `sessionUsage` field re-pushed on open/resync — the same contract
+  as `chat:session.ready` on the machine axis, additive for old clients.
+- **CTX unchanged, ring removed.** The CTX cell reads the same occupancy
+  slice that fed the composer's #123 ring (`usage.contextUsed/contextSize`).
+  With the HUD mounted the assistant composer passes
+  `showContextMeter={false}` — one reading per composer, the agent-page form.
+  (Until an assistant source reports occupancy the cell stays honestly
+  blank; today nothing on that axis emits `contextUsed/contextSize`.)
+- **The fourth slot renders TOOLS.** The assistant edits no files; its work
+  product is tool calls (notes, dispatch, decision records, API tools).
+  `SessionHud` gained an optional `toolCalls` prop (`{ count, list }` from
+  `hud-stats.sessionToolCallStats`, which walks the loaded transcript's tool
+  rows incl. one level of sub-agent folds); when present the fourth FIXED
+  slot renders TOOLS instead of FILES — a per-page tenant, never a live flip.
+  The label is engraved English in both locales (the #124 exception); the
+  tooltip is LOCALIZED copy (tool names are protocol identifiers, the
+  sentence around them is UI text — the one deliberate departure from #124's
+  all-English tooltips), listing the top 5 tools by count then a `+N more`
+  line. The value uses the same bounded `shortCount`. The walk memoizes on
+  the fold's `toolRevision` — never per streamed token. The TOK/CACHE tooltip
+  titles dropped their "(daemon run)" qualifier (the assistant shares them
+  and has no daemon); lifetime semantics live here, not on the strip.
+- **Rig pass (2026-11-11, stub openai-chat gateway)**: a scripted two-response
+  turn (tool call → text, usage with `cached_tokens`) renders
+  `TOK ↑200 ↓40 · CACHE 84% · TOOLS 1` with CTX blank — the hit rate checks
+  out (1050/1250). A page refresh restores the snapshot from the ready push;
+  an explicit close + reopen restores TOK/TOOLS from the seeded rows and
+  leaves CACHE honestly blank (the documented lifetime). The composer's
+  toolbar ring is gone. Verified in Signal light/dark, BAY, 390px, and the
+  zh locale (labels stay English, tooltip localizes; screenshots
+  `/tmp/hnx-128-rig/shots/01…05`, 2026-11-11 session).
+- Tests: `packages/server/test/assistant-usage.test.ts` (accumulator
+  semantics incl. reported-vs-missing and the cache-0 rule, row seeding,
+  per-response emits + ring exclusion, resync snapshot, refine exclusion,
+  schema additivity) and the web HUD suites (TOOLS cell, slot order, tooltip
+  localization, `sessionToolCallStats`).
