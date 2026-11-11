@@ -362,7 +362,7 @@ composer SHELL (whose border box is the union silhouette), so band and card
 share one device's physics; the band carries no shadow or border of its own.
 
 ```
-CTX ▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮ 8% 5.2K/64K   TOK 10.4K | READ 8K | WRITE 500 | HIT 80% | REQ 2   FILES 0 +0 −0
+CTX ▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮ 8% 5.2K/64K   TOK 10.4K | IN 9K | OUT 700 | HIT 80% | REQ 2   FILES 0 +0 −0
 ```
 
 *(Alpha.11 reference revision — the 4-cell face above was replaced: seven
@@ -388,12 +388,14 @@ and a fixed face — see the honesty bullet.)*
   face, the same exception as nav-group labels.
 - **Cells**: CTX = 16-segment bar + percentage (green under the warn line,
   amber then red as pressure climbs), the used/window fraction only when the
-  strip's container is ≥672px; activating it opens the shared
+  strip's container is ≥768px; activating it opens the shared
   context-details popover. TOK = total tokens through the session
-  (input + output + cache read/written). READ/WRITE = the cumulative prompt
-  cache read/write counts. HIT = `cacheRead / (input + cacheRead +
-  cacheWrite)`, only when input and cache-read are known. REQ = requests
-  (user turns). FILES = distinct edited paths + added/removed lines
+  (input + output + cache read/written); its tooltip's in/out are those same
+  TOTALS. IN = input + cache read (the prompt side as the provider billed
+  it), tooltip carries the two parts; OUT = output + cache write, ditto —
+  cache write is absent on many models and reads into OUT only when
+  reported. HIT = `cacheRead / (input + cacheRead + cacheWrite)`, only when
+  input and cache-read are known. REQ = requests (user turns). FILES = distinct edited paths + added/removed lines
   from the loaded transcript's edit-class tool calls (sub-agent folds
   included, deduped by path); counts print whole K above 10k and M at the
   near-million boundary so pathological diffs still fit one line — exact
@@ -416,12 +418,19 @@ and a fixed face — see the honesty bullet.)*
   #128 — the next section — moved it to the HUD on that page too.) Long
   history, per-file detail popovers, COST/TURNS cells and persistence across
   daemon restarts are out of scope.
-- **Phone face**: the CTX bar draws 16 segments on the wide face and 6 on
-  the phone; READ/WRITE abbreviate to R/W; labels drop their extra tracking
-  and paddings tighten so the seven fixed cells fit a 390px composer without
-  horizontal scrolling (measured 366/366, slots in fixed order). The
-  earlier iterations (26px floating strip above the card, Silkscreen labels,
-  reflowing cells, arrows on TOK) were replaced in review.
+- **Faces on EXPLICIT container widths** (`@min-[640px]` / `@min-[768px]`)
+  — never Tailwind's NAMED container steps, which are not viewport-scale
+  (`@sm` is 384px) and left dead zones where mid-width devices (430px-class
+  phones in responsive-design mode, 640–716px columns) showed the wide face
+  and scrolled. Reproduced across a 320–1280 sweep before the fix; clean
+  390–1280 after (the strip scrolls only below ~360px).
+- **Phone face**: a 6-segment CTX bar, 12px figures (the 14px em read
+  oversized at 390px; the wide face keeps the token), tighter cell padding —
+  the seven fixed cells fit a 390px composer at 366/366 with the section's
+  8px corner clearance intact on both ends. IN/OUT are short labels, so no
+  abbreviations exist at any width. The earlier iterations (26px floating
+  strip, Silkscreen labels, reflowing cells, R/W abbreviations, arrows on
+  TOK) were replaced in review.
 
 ## #128 — the assistant session HUD (2026-11-11)
 
@@ -430,7 +439,7 @@ edge: the identical component (`SessionHud`), the identical fixed face and
 reference cell order. Everything assistant-specific lives in what feeds the
 cells.
 
-- **TOK/READ/WRITE/HIT/REQ come from the SERVER, not a daemon.** The
+- **TOK/IN/OUT/HIT/REQ come from the SERVER, not a daemon.** The
   assistant runs in-process over pi-ai, whose `AssistantMessage.usage` is a
   required object (input/output/cacheRead/cacheWrite); the turn runner
   forwards the cache fields on its per-response `usage` events (the shared
@@ -450,9 +459,9 @@ cells.
   fields to 0 in several dialects (openai-completions maps
   `cached_tokens ?? 0`), so 0 cannot be told apart from absent. The
   accumulator marks cache fields reported only when > 0 — the conservative
-  direction: READ/WRITE/HIT read `--` (fixed face) rather than rendering a
-  possibly-fake 0. input/output are genuine reports in every pi-ai dialect,
-  so 0 counts as reported there.
+  direction: IN/OUT/HIT read `--` (fixed face) rather than rendering a
+  possibly-fake value. input/output are genuine reports in every pi-ai
+  dialect, so 0 counts as reported there.
 - **CTX derives from the response's own token counts.** No adapter reports
   the assistant's window, so each turn-loop `usage` event carries
   `contextUsed` = input + cache read/written + output (pi-ai normalizes
@@ -489,14 +498,15 @@ cells.
 - **Rig pass (2026-11-11, stub openai-chat gateway)**: a turn whose provider
   reported `prompt_tokens=5000, cached_tokens=4000, cache_write_tokens=500`
   renders
-  `CTX 8% 5.2K/64K · TOK 10.4K · READ 8K · WRITE 500 · HIT 80% · REQ 2 ·
-  FILES 0 +0 −0` after two turns, and the same readings after a page reload
-  + rejoin (CTX restored from `contextUsage`, the rest from the seeded
-  rows). The phone face renders
-  `CTX 8% · TOK 10.4K · R 8K · W 500 · HIT 80% · REQ 2 · FILES 0 +0 −0`
-  at 366/366px — fixed cells in order, no horizontal scroll. Verified in
-  Signal light/dark, 1280 and 390, and the zh locale (labels stay English,
-  tooltips localize).
+  `CTX 8% 5.2K/64K · TOK 10.4K · IN 9K · OUT 700 · HIT 80% · REQ 2 ·
+  FILES 0 +0 −0` after two turns (IN tooltip `500 input + 4K cache read`,
+  OUT tooltip `200 output + 500 cache write`, TOK tooltip's in/out the
+  cache-inclusive totals), and the same readings after a page reload +
+  rejoin (CTX restored from `contextUsage`, the rest from the seeded rows).
+  The phone face renders the same cells at 366/366px — fixed cells in
+  order, no horizontal scroll; a 320–1280 viewport sweep shows no overflow
+  above 390px. Verified in Signal light/dark, 1280 and 390, and the zh
+  locale (labels stay English, tooltips localize).
 - Tests: `packages/server/test/assistant-usage.test.ts` (accumulator
   semantics incl. reported-vs-missing and the cache-0 rule, row seeding with
   cache + occupancy, per-response emits + ring exclusion, resync snapshot,
