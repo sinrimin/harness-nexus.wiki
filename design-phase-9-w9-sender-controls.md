@@ -367,7 +367,10 @@ CTX ▮▮▯▯▯▯▯▯ 17% 34.1K/200K   TOK ↑34.1K ↓1.2K   CACHE 84%  
 
 - **Fixed slots**: each cell owns a min-width slot in the fixed order
   CTX · TOK · CACHE · FILES — a real HUD's gauges don't shuffle when one goes
-  dark; a reading with nothing to report leaves its slot blank. No divider
+  dark. *(Alpha.11 fixed-face revision: a dark gauge keeps its face — labels
+  and graphics always render; an unknown VALUE reads `--`, and the fourth
+  slot's empty state is a real zero — `FILES 0 +0 −0` / `TOOLS 0`. The strip
+  never unmounts.)* No divider
   rules between cells (the strip is one glass face); content starts at the
   corner radius (the section keeps an 8px inline pad).
 - **Material**: an always-dark instrument glass in Signal (light AND dark); a
@@ -391,8 +394,11 @@ CTX ▮▮▯▯▯▯▯▯ 17% 34.1K/200K   TOK ↑34.1K ↓1.2K   CACHE 84%  
   included, deduped by path); counts print whole K above 10k and M at the
   near-million boundary so pathological diffs still fit one line — exact
   figures stay in the title.
-- **Honesty**: a cell renders only when its source reported the value (0 is a
-  report, absence is unknown); no data at all ⇒ the strip renders nothing. CTX
+- **Honesty** *(alpha.11 fixed-face revision — supersedes the hide-when-unknown
+  stance)*: the face is fixed — labels and gauges always render, on both pages,
+  in every state; an UNKNOWN value reads `--` (never a fake number), and the
+  fourth slot's zero state is a real number (nothing ran is data, not absence).
+  CTX
   comes from occupancy; TOK/CACHE come from the daemon's `session_usage`
   snapshot (see `design-phase-8-c5.md`); FILES is a client walk over the
   loaded transcript, memoized on a new `toolRevision` in the fold.
@@ -438,9 +444,19 @@ cells and in the fourth slot's tenant.
   fields to 0 in several dialects (openai-completions maps
   `cached_tokens ?? 0`), so 0 cannot be told apart from absent. The
   accumulator marks cache fields reported only when > 0 — the conservative
-  direction: the CACHE cell stays blank rather than rendering a possibly-fake
-  0%. input/output are genuine reports in every pi-ai dialect, so 0 counts as
-  reported there.
+  direction: the CACHE cell reads `--` (fixed face) rather than rendering a
+  possibly-fake 0%. input/output are genuine reports in every pi-ai dialect,
+  so 0 counts as reported there.
+- **CTX derives from the response's own token counts** (alpha.11 amendment —
+  the first #128 build left CTX permanently dark). No adapter reports the
+  assistant's window, so each turn-loop `usage` event carries `contextUsed` =
+  input + cache read/written + output (pi-ai normalizes `input` to EXCLUDE
+  the cached parts on every dialect — openai-completions subtracts
+  `cached_tokens`, anthropic never included them — so the sum never
+  double-counts) and `contextSize` = the model registry's `contextWindow` for
+  the current binding. The denominator re-resolves wherever the binding moves
+  (open, config rebind, model pick); a registry entry without a window keeps
+  the fields absent — CTX reads `--` (fixed face).
 - **Seeding and lifetime.** A fresh live channel seeds the accumulator from
   the persisted transcript rows (user rows count turns; each assistant row's
   `usage` — inputTokens/outputTokens — one recorded response). Cache totals
@@ -480,10 +496,13 @@ cells and in the fourth slot's tenant.
   and has no daemon); lifetime semantics live here, not on the strip.
 - **Rig pass (2026-11-11, stub openai-chat gateway)**: a scripted two-response
   turn (tool call → text, usage with `cached_tokens`) renders
-  `TOK ↑200 ↓40 · CACHE 84% · TOOLS 1` with CTX blank — the hit rate checks
+  `TOK ↑200 ↓40 · CACHE 84% · TOOLS 1` with CTX reading `--` (that rig's
+  provider row carried no contextWindow; since then CTX derives from the
+  response's token counts + the registry window — see the CTX amendment
+  above). The hit rate checks
   out (1050/1250). A page refresh restores the snapshot from the ready push;
   an explicit close + reopen restores TOK/TOOLS from the seeded rows and
-  leaves CACHE honestly blank (the documented lifetime). The composer's
+  leaves CACHE at `--` (the documented lifetime). The composer's
   toolbar ring is gone. Verified in Signal light/dark, BAY, 390px, and the
   zh locale (labels stay English, tooltip localizes; screenshots
   `/tmp/hnx-128-rig/shots/01…05`, 2026-11-11 session).
