@@ -119,6 +119,12 @@ Authorization: notes are owner-only for read/write (`#36` personal rules);
 - Chat capture: `保存为笔记` on assistant replies opens a FormDialog (title,
   AI-pregenerated editable summary, tags, category/状态/visibility row, source
   hint) — capture stays light, full organization happens in the editor.
+  *(Alpha.11 amendment: the transcript action is ICON-ONLY — a notebook glyph
+  plus a COPY glyph (clipboard, 1.5s check-confirm) — because the text label
+  read as if the note were already saved; the phrases live on tooltips/aria.
+  The turn's telemetry tail (duration · per-turn tokens · occupancy) merges
+  into the same row: actions left, tail right; steps without the capture
+  surface keep the standalone tail line.)*
 - i18n en/zh for every string (`strings/notes.ts`, side-by-side objects);
   mobile (<900px plate hides): sidebar collapses into an expandable panel,
   board scrolls horizontally, editor meta panel moves below the body.
