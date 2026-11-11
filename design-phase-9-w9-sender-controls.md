@@ -362,17 +362,19 @@ composer SHELL (whose border box is the union silhouette), so band and card
 share one device's physics; the band carries no shadow or border of its own.
 
 ```
-CTX ▮▮▯▯▯▯▯▯ 17% 34.1K/200K   TOK ↑34.1K ↓1.2K   CACHE 84%   FILES 3 +42 −7
+CTX ▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮ 8% 5.2K/64K   TOK 10.4K | READ 8K | WRITE 500 | HIT 80% | REQ 2   FILES 0 +0 −0
 ```
 
-- **Fixed slots**: each cell owns a min-width slot in the fixed order
-  CTX · TOK · CACHE · FILES — a real HUD's gauges don't shuffle when one goes
-  dark. *(Alpha.11 fixed-face revision: a dark gauge keeps its face — labels
-  and graphics always render; an unknown VALUE reads `--`, and the fourth
-  slot's empty state is a real zero — `FILES 0 +0 −0` / `TOOLS 0`. The strip
-  never unmounts.)* No divider
-  rules between cells (the strip is one glass face); content starts at the
-  corner radius (the section keeps an 8px inline pad).
+*(Alpha.11 reference revision — the 4-cell face above was replaced: seven
+fixed cells in three groups, hairline rules INSIDE the middle cluster only,
+and a fixed face — see the honesty bullet.)*
+
+- **Fixed slots**: each cell owns a min-width slot in the fixed reference
+  order CTX · TOK · READ · WRITE · HIT · REQ · FILES — a real HUD's gauges
+  don't shuffle when one goes dark. Three groups across one glass face: CTX
+  on the left, the token/cache cluster (TOK · READ · WRITE · HIT · REQ)
+  behind hairline rules in the middle, FILES on the right. Content starts at
+  the corner radius.
 - **Material**: an always-dark instrument glass in Signal (light AND dark); a
   skin repaints it whole — BAY maps the tokens to its inverted LCD window. The
   hook is `data-surface="hud"`; palette/geometry live on the `--hud-*` tokens.
@@ -382,53 +384,57 @@ CTX ▮▮▯▯▯▯▯▯ 17% 34.1K/200K   TOK ↑34.1K ↓1.2K   CACHE 84%  
   on the em), rendered with antialiasing off (the full pixel-render recipe;
   only the WebKit font-smoothing hook actually reaches text rasterisation,
   other engines keep their AA). Labels are English in both locales
-  (`CTX / TOK / CACHE / FILES`) — an engraved instrument face, the same
-  exception as nav-group labels. VT323 ships no arrows, so TOK's direction is
-  a 5×9 crisp-edges SVG drawn on the digits' own pixel grid.
-- **Cells**: CTX = ten-segment bar + percentage, the used/window fraction only
-  when the strip's container is ≥672px; activating it opens the shared
-  context-details popover. TOK = session-cumulative input/output. CACHE =
-  `cacheRead / (input + cacheRead + cacheWrite)`, only when input and
-  cache-read are known. FILES = distinct edited paths + added/removed lines
+  (`CTX / TOK / READ / WRITE / HIT / REQ / FILES`) — an engraved instrument
+  face, the same exception as nav-group labels.
+- **Cells**: CTX = 16-segment bar + percentage (green under the warn line,
+  amber then red as pressure climbs), the used/window fraction only when the
+  strip's container is ≥672px; activating it opens the shared
+  context-details popover. TOK = total tokens through the session
+  (input + output + cache read/written). READ/WRITE = the cumulative prompt
+  cache read/write counts. HIT = `cacheRead / (input + cacheRead +
+  cacheWrite)`, only when input and cache-read are known. REQ = requests
+  (user turns). FILES = distinct edited paths + added/removed lines
   from the loaded transcript's edit-class tool calls (sub-agent folds
   included, deduped by path); counts print whole K above 10k and M at the
   near-million boundary so pathological diffs still fit one line — exact
   figures stay in the title.
 - **Honesty** *(alpha.11 fixed-face revision — supersedes the hide-when-unknown
   stance)*: the face is fixed — labels and gauges always render, on both pages,
-  in every state; an UNKNOWN value reads `--` (never a fake number), and the
-  fourth slot's zero state is a real number (nothing ran is data, not absence).
-  CTX
-  comes from occupancy; TOK/CACHE come from the daemon's `session_usage`
-  snapshot (see `design-phase-8-c5.md`); FILES is a client walk over the
-  loaded transcript, memoized on a new `toolRevision` in the fold.
-- **Scope**: TOK/CACHE describe the open channel within the daemon run; the
-  ready re-push restores them after a refresh. FILES describes what the
-  loaded transcript can see. Both scopes are spelled out in the cells' titles.
+  in every state; an UNKNOWN value reads `--` (never a fake number), and
+  FILES' zero state is a real number (`0 +0 −0` — nothing edited is data, not
+  absence). The strip never unmounts. CTX comes from occupancy;
+  TOK/READ/WRITE/HIT/REQ come from the `session_usage` snapshot (see
+  `design-phase-8-c5.md`); FILES is a client walk over the loaded transcript,
+  memoized on a new `toolRevision` in the fold.
+- **Scope**: the token/cache cells describe the open channel within the
+  daemon run behind a machine session (the server-side accumulator for the
+  assistant); the ready re-push restores them after a refresh. FILES
+  describes what the loaded transcript can see. Both scopes are spelled out
+  in the cells' titles.
 - **The toolbar ring moves out of the agent page**: one context reading per
   composer, not two. (The assistant session originally kept #123's ring;
   #128 — the next section — moved it to the HUD on that page too.) Long
   history, per-file detail popovers, COST/TURNS cells and persistence across
   daemon restarts are out of scope.
-- Rig readings (2026-11-11): slots at x 8/269/459/610 on a 768px strip and
-  x 8/113/197/262 at 390px, positions identical with CTX blank; no overflow
-  at 390; rejoin after a refresh restores the token snapshot. The earlier
-  iterations (26px floating strip above the card, Silkscreen labels, hairline
-  dividers, reflowing cells) were replaced in review — the font dependency is
-  gone and the ui-snap font-gate note with it.
+- **Phone face**: the CTX bar draws 16 segments on the wide face and 6 on
+  the phone; READ/WRITE abbreviate to R/W; labels drop their extra tracking
+  and paddings tighten so the seven fixed cells fit a 390px composer without
+  horizontal scrolling (measured 366/366, slots in fixed order). The
+  earlier iterations (26px floating strip above the card, Silkscreen labels,
+  reflowing cells, arrows on TOK) were replaced in review.
 
 ## #128 — the assistant session HUD (2026-11-11)
 
-The platform assistant page adopts the same #124 strip under the Sender's
-top edge. It is the identical component (`SessionHud`) and the identical
-fixed-slot honesty; everything assistant-specific lives in what feeds the
-cells and in the fourth slot's tenant.
+The platform assistant page adopts the same strip under the Sender's top
+edge: the identical component (`SessionHud`), the identical fixed face and
+reference cell order. Everything assistant-specific lives in what feeds the
+cells.
 
-- **TOK/CACHE come from the SERVER, not a daemon.** The assistant runs
-  in-process over pi-ai, whose `AssistantMessage.usage` is a required object
-  (input/output/cacheRead/cacheWrite); the turn runner now forwards the cache
-  fields on its per-response `usage` events (the shared schema already
-  allowed them — additive). A `SessionUsageAccumulator`
+- **TOK/READ/WRITE/HIT/REQ come from the SERVER, not a daemon.** The
+  assistant runs in-process over pi-ai, whose `AssistantMessage.usage` is a
+  required object (input/output/cacheRead/cacheWrite); the turn runner
+  forwards the cache fields on its per-response `usage` events (the shared
+  schema already allowed them — additive). A `SessionUsageAccumulator`
   (`server/src/assistant/usage.ts`) lives on the live channel and folds every
   model response of the turn loop — tool round-trips included — with the
   daemon-side `UsageLedger`'s semantics: a field rides the snapshot only when
@@ -444,70 +450,56 @@ cells and in the fourth slot's tenant.
   fields to 0 in several dialects (openai-completions maps
   `cached_tokens ?? 0`), so 0 cannot be told apart from absent. The
   accumulator marks cache fields reported only when > 0 — the conservative
-  direction: the CACHE cell reads `--` (fixed face) rather than rendering a
-  possibly-fake 0%. input/output are genuine reports in every pi-ai dialect,
+  direction: READ/WRITE/HIT read `--` (fixed face) rather than rendering a
+  possibly-fake 0. input/output are genuine reports in every pi-ai dialect,
   so 0 counts as reported there.
-- **CTX derives from the response's own token counts** (alpha.11 amendment —
-  the first #128 build left CTX permanently dark). No adapter reports the
-  assistant's window, so each turn-loop `usage` event carries `contextUsed` =
-  input + cache read/written + output (pi-ai normalizes `input` to EXCLUDE
-  the cached parts on every dialect — openai-completions subtracts
-  `cached_tokens`, anthropic never included them — so the sum never
+- **CTX derives from the response's own token counts.** No adapter reports
+  the assistant's window, so each turn-loop `usage` event carries
+  `contextUsed` = input + cache read/written + output (pi-ai normalizes
+  `input` to EXCLUDE the cached parts on every dialect — openai-completions
+  subtracts `cached_tokens`, anthropic never included them — so the sum never
   double-counts) and `contextSize` = the model registry's `contextWindow` for
   the current binding. The denominator re-resolves wherever the binding moves
   (open, config rebind, model pick); a registry entry without a window keeps
   the fields absent — CTX reads `--` (fixed face).
-- **Seeding and lifetime.** A fresh live channel seeds the accumulator from
-  the persisted transcript rows (user rows count turns; each assistant row's
-  `usage` — inputTokens/outputTokens — one recorded response). Cache totals
-  are channel-lifetime: rows do not persist cache fields, so a channel that
-  closes and reopens restores TOK/TOOLS but leaves CACHE honestly blank until
-  the next response reports one. This mirrors the chat axis (daemon-lifetime
-  ledger) with one improvement the assistant's own DB buys it: input/output
-  and turns survive everything. No storage schema changed for this.
+- **Occupancy and cache counts persist with the transcript.** The first #128
+  build kept them channel-lifetime, so a reopened session showed CTX `--`
+  (and READ/WRITE/HIT `--`) until the next turn. The assistant rows now carry
+  the cache counts and the derived `contextUsed`/`contextSize`
+  (`AssistantMessageRow.usage`, additive), the accumulator seeds from them,
+  and the ready push gained an optional `contextUsage` field (open and
+  resync). A reopen therefore restores the WHOLE strip; legacy rows without
+  those fields keep them honestly unknown.
 - **Wire.** The derived snapshot rides the #124 `session_usage` event shape
   verbatim (`sessionUsageSnapshotSchema` — already a member of
   `chatStreamEventSchema`, which the assistant event family shares; zero
   shared-schema change). It is emitted after each countable response
   (JSON-compared, never re-sent unchanged), never enters the reconnect ring
   or history (derived state — a resync rebuilds the transcript, not the
-  telemetry), and the handshake push `assistant:session.ready` gained an
-  optional `sessionUsage` field re-pushed on open/resync — the same contract
-  as `chat:session.ready` on the machine axis, additive for old clients.
-- **CTX unchanged, ring removed.** The CTX cell reads the same occupancy
-  slice that fed the composer's #123 ring (`usage.contextUsed/contextSize`).
-  With the HUD mounted the assistant composer passes
-  `showContextMeter={false}` — one reading per composer, the agent-page form.
-  (Until an assistant source reports occupancy the cell stays honestly
-  blank; today nothing on that axis emits `contextUsed/contextSize`.)
-- **The fourth slot renders TOOLS.** The assistant edits no files; its work
-  product is tool calls (notes, dispatch, decision records, API tools).
-  `SessionHud` gained an optional `toolCalls` prop (`{ count, list }` from
-  `hud-stats.sessionToolCallStats`, which walks the loaded transcript's tool
-  rows incl. one level of sub-agent folds); when present the fourth FIXED
-  slot renders TOOLS instead of FILES — a per-page tenant, never a live flip.
-  The label is engraved English in both locales (the #124 exception); the
-  tooltip is LOCALIZED copy (tool names are protocol identifiers, the
-  sentence around them is UI text — the one deliberate departure from #124's
-  all-English tooltips), listing the top 5 tools by count then a `+N more`
-  line. The value uses the same bounded `shortCount`. The walk memoizes on
-  the fold's `toolRevision` — never per streamed token. The TOK/CACHE tooltip
-  titles dropped their "(daemon run)" qualifier (the assistant shares them
-  and has no daemon); lifetime semantics live here, not on the strip.
-- **Rig pass (2026-11-11, stub openai-chat gateway)**: a scripted two-response
-  turn (tool call → text, usage with `cached_tokens`) renders
-  `TOK ↑200 ↓40 · CACHE 84% · TOOLS 1` with CTX reading `--` (that rig's
-  provider row carried no contextWindow; since then CTX derives from the
-  response's token counts + the registry window — see the CTX amendment
-  above). The hit rate checks
-  out (1050/1250). A page refresh restores the snapshot from the ready push;
-  an explicit close + reopen restores TOK/TOOLS from the seeded rows and
-  leaves CACHE at `--` (the documented lifetime). The composer's
-  toolbar ring is gone. Verified in Signal light/dark, BAY, 390px, and the
-  zh locale (labels stay English, tooltip localizes; screenshots
-  `/tmp/hnx-128-rig/shots/01…05`, 2026-11-11 session).
+  telemetry), and `assistant:session.ready` carries `sessionUsage` +
+  `contextUsage` on open/resync — additive for old clients.
+- **FILES applies here too.** With the reference face the fourth slot is
+  FILES on both pages; the assistant's edit-class walk reads its zero state
+  (`0 +0 −0`) because its tools are not file edits. The earlier TOOLS tenant
+  (a per-page fourth-slot variant counted from the transcript's tool rows)
+  was removed when the seven-cell reference face landed — REQ now carries
+  the session's activity reading.
+- **The composer ring stays gone** (`showContextMeter={false}`): one reading
+  per composer.
+- **Rig pass (2026-11-11, stub openai-chat gateway)**: a turn whose provider
+  reported `prompt_tokens=5000, cached_tokens=4000, cache_write_tokens=500`
+  renders
+  `CTX 8% 5.2K/64K · TOK 10.4K · READ 8K · WRITE 500 · HIT 80% · REQ 2 ·
+  FILES 0 +0 −0` after two turns, and the same readings after a page reload
+  + rejoin (CTX restored from `contextUsage`, the rest from the seeded
+  rows). The phone face renders
+  `CTX 8% · TOK 10.4K · R 8K · W 500 · HIT 80% · REQ 2 · FILES 0 +0 −0`
+  at 366/366px — fixed cells in order, no horizontal scroll. Verified in
+  Signal light/dark, 1280 and 390, and the zh locale (labels stay English,
+  tooltips localize).
 - Tests: `packages/server/test/assistant-usage.test.ts` (accumulator
-  semantics incl. reported-vs-missing and the cache-0 rule, row seeding,
-  per-response emits + ring exclusion, resync snapshot, refine exclusion,
-  schema additivity) and the web HUD suites (TOOLS cell, slot order, tooltip
-  localization, `sessionToolCallStats`).
+  semantics incl. reported-vs-missing and the cache-0 rule, row seeding with
+  cache + occupancy, per-response emits + ring exclusion, resync snapshot,
+  reopen restore, refine exclusion, schema additivity) and the web HUD suites
+  (fixed face, reference order, `--` states, FILES zero state, mobile
+  segments/abbreviations, tooltip localization).
