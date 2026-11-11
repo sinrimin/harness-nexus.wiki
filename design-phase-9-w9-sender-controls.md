@@ -370,9 +370,9 @@ fixed cells in three groups, hairline rules INSIDE the middle cluster only,
 and a fixed face — see the honesty bullet.)*
 
 - **Fixed slots**: each cell owns a min-width slot in the fixed reference
-  order CTX · TOK · READ · WRITE · HIT · REQ · FILES — a real HUD's gauges
+  order CTX · TOK · IN · OUT · HIT · REQ · FILES — a real HUD's gauges
   don't shuffle when one goes dark. Three groups across one glass face: CTX
-  on the left, the token/cache cluster (TOK · READ · WRITE · HIT · REQ)
+  on the left, the token/cache cluster (TOK · IN · OUT · HIT · REQ)
   behind hairline rules in the middle, FILES on the right. Content starts at
   the corner radius.
 - **Material**: an always-dark instrument glass in Signal (light AND dark); a
@@ -384,7 +384,7 @@ and a fixed face — see the honesty bullet.)*
   on the em), rendered with antialiasing off (the full pixel-render recipe;
   only the WebKit font-smoothing hook actually reaches text rasterisation,
   other engines keep their AA). Labels are English in both locales
-  (`CTX / TOK / READ / WRITE / HIT / REQ / FILES`) — an engraved instrument
+  (`CTX / TOK / IN / OUT / HIT / REQ / FILES`) — an engraved instrument
   face, the same exception as nav-group labels.
 - **Cells**: CTX = 16-segment bar + percentage (green under the warn line,
   amber then red as pressure climbs), the used/window fraction only when the
@@ -407,10 +407,10 @@ and a fixed face — see the honesty bullet.)*
   in every state; an UNKNOWN value reads `--` (never a fake number), and
   FILES' zero state is a real number (`0 +0 −0` — nothing edited is data, not
   absence). The strip never unmounts. CTX comes from occupancy;
-  TOK/READ/WRITE/HIT/REQ come from the `session_usage` snapshot (see
+  TOK/IN/OUT/HIT/REQ come from the `session_usage` snapshot (see
   `design-phase-8-c5.md`); FILES is a client walk over the loaded transcript,
   memoized on a new `toolRevision` in the fold.
-- **Scope**: the token/cache cells describe the open channel within the
+- **Scope**: the token/cache cells (TOK/IN/OUT/HIT/REQ) describe the open channel within the
   daemon run behind a machine session (the server-side accumulator for the
   assistant); the ready re-push restores them after a refresh. FILES
   describes what the loaded transcript can see. Both scopes are spelled out
@@ -425,7 +425,7 @@ and a fixed face — see the honesty bullet.)*
   (`@sm` is 384px) and left dead zones where mid-width devices (430px-class
   phones in responsive-design mode, 640–716px columns) showed the wide face
   and scrolled. Reproduced across a 320–1280 sweep before the fix; clean
-  390–1280 after (the strip scrolls only below ~360px).
+  390–1280 after (the strip scrolls only below ~380px).
 - **Phone face**: a 6-segment CTX bar, 12px figures (the 14px em read
   oversized at 390px; the wide face keeps the token), tighter cell padding —
   the seven fixed cells fit a 390px composer at 366/366 with the section's
@@ -475,7 +475,7 @@ cells.
   the fields absent — CTX reads `--` (fixed face).
 - **Occupancy and cache counts persist with the transcript.** The first #128
   build kept them channel-lifetime, so a reopened session showed CTX `--`
-  (and READ/WRITE/HIT `--`) until the next turn. The assistant rows now carry
+  (and IN/OUT/HIT `--`) until the next turn. The assistant rows now carry
   the cache counts and the derived `contextUsed`/`contextSize`
   (`AssistantMessageRow.usage`, additive), the accumulator seeds from them,
   and the ready push gained an optional `contextUsage` field (open and
@@ -513,5 +513,5 @@ cells.
   semantics incl. reported-vs-missing and the cache-0 rule, row seeding with
   cache + occupancy, per-response emits + ring exclusion, resync snapshot,
   reopen restore, refine exclusion, schema additivity) and the web HUD suites
-  (fixed face, reference order, `--` states, FILES zero state, mobile
-  segments/abbreviations, tooltip localization).
+  (fixed face, reference order, `--` states, FILES zero state, the 6-segment
+  phone face, tooltip localization, IN/OUT composites and part tooltips).
