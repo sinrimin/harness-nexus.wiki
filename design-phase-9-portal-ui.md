@@ -392,3 +392,19 @@ sessions become the tiles. One behavior fix rode along: the collapsed
 new-session door now follows the expanded rail's gate on both ends (the
 agent's used to ignore the machine-offline state and open a picker that
 could not proceed).
+
+## Post-ship update — the collapsed rail's floating switcher (#127)
+
+Switching sessions at 48px no longer costs the expand round trip: a
+hamburger above the collapsed column's new-session control opens a
+`DropdownMenu` floating beside it, listing the same sessions the expanded
+rail would — the agent end's pinned block over its cwd groups (folder
+labels), the assistant end's flat pinned-first list. Rows are two-line
+items (title over a dim mono meta), the ACTIVE session is dotted and
+un-pickable (a pick would close the sheet for nothing), a stale native
+session stays disabled with its reason on the tooltip, and the rail's
+loading/offline/daemon-old/empty states print as hints inside the menu.
+The chrome (trigger + popup shell) lives in the shared `collapsed-rail.tsx`
+with the rows supplied per end; the rail rows, the tiles and the menu all
+pick through one page-level `pickNative` (rejoin a live channel, else
+resume), so every surface opens a session identically.
