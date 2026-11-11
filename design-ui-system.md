@@ -98,7 +98,7 @@ than data — an instrument face, the same exception as the nav-group addresses 
 never spends `--signal`. Each cell sits in a FIXED min-width slot (a dark gauge keeps its
 place); a cell whose source reported nothing leaves its slot blank (no fake zero), and a
 strip with no cells is absent. The context cell opens the shared details popover; the
-edits cell's title lists the files. AgentAgent
+edits cell's title lists the files. Agent
 sessions only: the assistant session keeps the toolbar ring.
 
 **Accent budget — one live thing per screen.** `--signal` is spent in four places only:

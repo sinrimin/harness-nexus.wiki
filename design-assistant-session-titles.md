@@ -1,6 +1,7 @@
 # Assistant session titles: prompt-time fallback + background refinement
 
-> **Status:** designed (issue #109), NOT built. Scope: the PLATFORM-ASSISTANT
+> **Status:** shipped (issue #109, v0.1.0-alpha.11) — build notes in §7.
+> Scope: the PLATFORM-ASSISTANT
 > session rail's titles only — the machine rail keeps #14's first-prompt
 > stance (agent-owned sessions are not ours to retitle).
 > **Origin:** trial finding + a proven three-part design borrowed from

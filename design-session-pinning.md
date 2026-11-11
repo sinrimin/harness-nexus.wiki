@@ -1,6 +1,7 @@
 # Session pinning (both rails) + rail row actions
 
-> **Status:** designed (issue #110), NOT built. Extends #99's session-rail
+> **Status:** shipped (issue #110, v0.1.0-alpha.11) — build findings in §6.
+> Extends #99's session-rail
 > contract (`design-session-rail.md`) with per-row actions and a pinned
 > block; the row geometry rules below ride the #99/#104 contracts.
 

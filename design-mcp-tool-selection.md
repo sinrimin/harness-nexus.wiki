@@ -123,7 +123,7 @@ does not re-list tools for unchanged definitions. Therefore:
 
 ## Built-in service (#106/#107)
 
-The `builtin` entry (`{ mcpServerId: 'builtin' }`) joins the same mechanism: `tools: ['notes_search', …]`
+The `builtin` entry (`{ mcpServerId: 'builtin' }`) joins the same mechanism: `tools: ['notes__search', …]`
 selects a subset of the built-in toolset; absent = all built-in tools. `api__` remains
 always-on and NOT selectable (#80 stance unchanged — it is the caller's own read-set surface,
 not a profile asset).
@@ -143,6 +143,8 @@ not a profile asset).
   personal profile that references a global server keeps a whole-server entry and sees the
   picker disabled with an explanation, rather than the route surface widening. A pinned entry
   whose tools all vanish upstream stays pinned (harmless, exposes nothing) until edited.
+  *(Design-time stance — #114, landing in the same release, widened inspection from
+  admin-only to visibility-gated; see "Implementation notes (as shipped)" below.)*
 
 ## Implementation notes (as shipped, 2026-11-04)
 
