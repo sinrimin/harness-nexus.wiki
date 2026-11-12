@@ -1,6 +1,7 @@
-# Research: 2FA — TOTP login, PAT interplay, and step-up for web terminal / file management
+# Research: 2FA — TOTP login, PAT interplay, and step-up for web terminal / file management (#130)
 
-Question (2026-11-12): how do we integrate two-factor authentication, ahead of
+Issue: #130 (the anchor — S0 below is already merged there). Question
+(2026-11-12): how do we integrate two-factor authentication, ahead of
 adding the two planned interactive extensions over the channel substrate —
 **web terminal** (`terminal:*`, 命令行模式) and **channel-based file
 management** (`file:*`, 文件管理模式)? `design-phase-8-client.md` already
@@ -275,9 +276,10 @@ gate.
 
 ## 10. Suggested slicing
 
-- **S0 — credential namespace tightening** (independent fix, ships FIRST —
-  no 2FA dependency): scope rule on all three outbound surfaces + api-tool
-  auth → row-level association + migration of existing bundles.
+- **S0 — credential namespace tightening** ✅ **shipped** (`fix/credential-scope`,
+  2026-11-12, tracked as #130's prerequisite): scope rule on all three
+  outbound surfaces + api-tool auth → row-level association + migration 35.
+  Follow-ups recorded there: smoke repairs for stale pre-#95 provider shapes.
 - **S1 — server** (one issue): migration 35 + core fields + auth-service TOTP
   (login two-step, enroll/enable/disable, recovery codes, step-up + trusted
   device + logout) + shared schemas + routes + sdk methods + service tests +
