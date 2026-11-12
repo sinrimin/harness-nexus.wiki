@@ -138,7 +138,7 @@ passing step-up. 2FA-on-login is baseline account hygiene; step-up is what
 protects the RCE-grade surface. Recommendation: **A now; C available later;
 B never hard-coded.**
 
-## 6. Step-up ("sudo mode") — the terminal / file-management gate
+## 6. Step-up ("sudo mode") — the gates, TTL, and trusted device
 
 A recent-strong-verification requirement at the moment of first use,
 independent of how old the session is:
@@ -150,19 +150,74 @@ independent of how old the session is:
   stolen session token still lacks it). Enrolled accounts may NOT step up
   with password alone — the stronger factor is required for the RCE-grade
   surface. Reply `{ strongUntil }`.
-- **Window**: 15 minutes (env `STEP_UP_TTL_MS`, default 900000).
-- **Enforcement points** (services are the authorization point, #53 — the
-  check belongs in the service, the typed error at the boundary):
+- **TTL: 14 hours** (`STEP_UP_TTL`, decided 2026-11-12). Gates fire at OPEN /
+  dispatch / write moments only — an in-flight session is never interrupted —
+  so 14h ≈ one verification per workday even for terminal-heavy use. Sliding
+  windows (expiry tied to "last activity" or "page close") were considered and
+  REJECTED: every activity signal a legitimate client emits is reproducible by
+  a stolen-token holder, so a sliding window does not bound the stolen-token
+  exposure — it only hides it. A fixed TTL is the honest bound.
+- **Trusted device** (opt-in at step-up, per user): `hnx_trust` cookie —
+  `HttpOnly` (JS can never read it), `Secure`, `SameSite=Strict`, explicit
+  `Max-Age` (NOT a session cookie — lifetime must be deterministic, not
+  browser-close-dependent). Value `hntrust_<random>`, stored sha256 in a
+  `trusted_devices` table (user, label, created, last_used, expires),
+  listed + revocable from the Settings security card; loss of a device =
+  revoke from any other browser. Default TTL 14h via a SEPARATE env
+  (`TRUST_TTL`) — raising it later (e.g. 30d for "my own workstation") is a
+  config change, not a redesign. The cookie only ever SATISFIES a step-up
+  gate on an already-authenticated request — it is never an authentication
+  credential, and it rides a channel (HttpOnly cookie) a leaked Bearer JWT
+  does not imply.
+- **Logout / JWT failure sync**: `POST /api/auth/logout` (new — today logout
+  is client-side only) zeroes the stamp, revokes the device row, expires the
+  cookie. JWT expiry needs no extra handling: every step-up check sits behind
+  `requireAuth`, so a dead JWT never reaches the gate, and the cookie without
+  a JWT grants nothing — sync invalidation holds by construction.
+- **Enforcement points** (decided 2026-11-12; services are the authorization
+  point, #53 — the check belongs in the service, the typed error at the
+  boundary):
   - `terminal:*` — ANY open (room join on `/app`): refuse the join with a
     typed `STEP_UP_REQUIRED` event so the web prompts inline and retries after
     `step-up`; PLUS the per-machine enable flag + audit the phase-8 doc
     already demands.
-  - `file:*` — mutations (write/rename/delete) require step-up; read/browsing
-    rides normal auth (the W6 listing already ships owner-gated).
-  - Machine enrollment (`POST /api/machines` → enroll token) is a natural
-    third checkpoint (it mints a machine-ctl capability) — open question §9.
+  - `file:*` — session open, READS INCLUDED (an agent the gate covers can
+    read these files; browser parity keeps the rule self-consistent).
+  - Machine-agent chat — channel open (driving an agent ≈ RCE-lite; the
+    approvals layer #92/#103 gates individual dangerous ops, step-up gates
+    "a stolen session may not silently drive an agent at all").
+  - Platform assistant `agent_dispatch` — the DISPATCH instant (not the whole
+    assistant session): a dispatched agent executes on a machine; gating the
+    dispatch call covers every driver without taxing assistant chat.
+  - Credential-binding writes — associating a credential with an outbound
+    config and saving (API tool association, MCP row create/update carrying
+    credential placeholders, LLM provider create/update carrying a
+    credential) — see §6.5.
+  - `distributable = true` on a global credential (opens the machine
+    channel) and machine enrollment (mints a machine-ctl capability).
 - This is factor-agnostic: today password/TOTP, later passkey
   (`@simplewebauthn/server`) — the ledger and gates don't change.
+
+### 6.5 Related workstream — credential namespace tightening (ships BEFORE 2FA, no dependency on it)
+
+Decided alongside this research (2026-11-12), enforced as a scope rule:
+
+- **Personal-scope outbound rows (API tool / MCP / LLM provider) bind the
+  owner's PERSONAL credentials only.** Global credentials live in
+  admin-created global rows whose endpoints the admin chose. The
+  personal→global name fallback (`findCredentialForOwner`) stops applying on
+  these surfaces; legacy references to global names simply stop resolving
+  (dangling-ref dial-failure semantics already exist — no data rewrite).
+- **API tool auth becomes an explicit row-level association**: the bundle no
+  longer carries `auth` — a tool created by the platform assistant (or any
+  import path) is credential-less until the owner manually associates one
+  (personal picker only). Existing rows migrate by lifting
+  `bundle.auth.credentialName` to the row field, dropping global references.
+- RuntimeConfig's machine channel keeps its EXISTING gate (`distributable`
+  = admin opt-in to ship a plaintext to machines) — the tightening targets
+  caller-chosen endpoints, not admin-opted machine distribution.
+- The step-up gates above wire onto these writes when S1 (§10) lands; the
+  scope rule itself is a standalone fix that ships first.
 
 ## 7. API surface sketch
 
@@ -173,7 +228,8 @@ independent of how old the session is:
 | POST | `/api/auth/mfa/enroll` | auth | → `{ secret (base32), otpauthUri }`; stores `totp_pending` |
 | POST | `/api/auth/mfa/enable` | auth | `{ code }` verifies against pending → enabled + returns 10 recovery codes ONCE |
 | POST | `/api/auth/mfa/disable` | auth | `{ code }` (or `{ password }` if unenrollable — lost device) |
-| POST | `/api/auth/step-up` | auth | `{ password? , code? }` → `{ strongUntil }` |
+| POST | `/api/auth/step-up` | auth | `{ password? , code? }` → `{ strongUntil }`; opt-in sets the trust cookie |
+| POST | `/api/auth/logout` | auth | zeroes the step-up stamp, revokes the trusted-device row, expires the cookie |
 | DELETE | `/api/users/:id/mfa` | admin | lockout recovery: clears TOTP + recovery codes; audit-logged |
 | GET | `/api/auth/me` | auth | `publicUser` gains `mfaEnrolled` (the UI needs the flag) |
 
@@ -202,28 +258,38 @@ code path.
 
 1. PAT policy: adopt Option A (recommended) or gate PAT creation on
    enrollment from day one?
-2. Step-up at machine enrollment (enroll-token minting) now, or only with
-   terminal/file-management?
-3. `SystemSettings.requireMfa` knob in v1 or deferred?
-4. Recovery-code count (10 proposed) and whether admin reset should require
+2. `SystemSettings.requireMfa` knob in v1 or deferred?
+3. Recovery-code count (10 proposed) and whether admin reset should require
    an explicit reason string for the audit entry.
-5. Recovery-code storage: dedicated table (proposed) vs riding the tokens
+4. Recovery-code storage: dedicated table (proposed) vs riding the tokens
    table with a scope tag (rejected for UI pollution — confirm).
-6. Should TOTP enrollment invalidate EXISTING JWTs? (Cannot today — stateless
+5. Should TOTP enrollment invalidate EXISTING JWTs? (Cannot today — stateless
    tokens, no denylist. GitHub behaves the same; accepted risk unless a
    `tokenVersion` column is wanted.)
 
+Settled in discussion (2026-11-12): step-up trigger list incl. assistant
+`agent_dispatch` at the dispatch instant; TTL 14h; trusted-device cookie with
+independent `TRUST_TTL`; the credential namespace tightening (§6.5) as a
+separate first-shipping workstream; RuntimeConfig keeps the `distributable`
+gate.
+
 ## 10. Suggested slicing
 
+- **S0 — credential namespace tightening** (independent fix, ships FIRST —
+  no 2FA dependency): scope rule on all three outbound surfaces + api-tool
+  auth → row-level association + migration of existing bundles.
 - **S1 — server** (one issue): migration 35 + core fields + auth-service TOTP
-  (login two-step, enroll/enable/disable, recovery codes, step-up endpoint) +
-  shared schemas + routes + sdk methods + service tests + smoke. CLI untouched
-  (PAT-only).
+  (login two-step, enroll/enable/disable, recovery codes, step-up + trusted
+  device + logout) + shared schemas + routes + sdk methods + service tests +
+  smoke. CLI untouched (PAT-only).
 - **S2 — web** (same issue or a fast-follow): login step two + Settings
-  security card + StepUpDialog + i18n + agent-browser acceptance pass.
-- **S3 — gates** (rides the terminal / file-management issues): wire
-  `STEP_UP_REQUIRED` into their open paths; per-machine enable flags land with
-  terminal itself per the phase-8 posture.
+  security card (enroll wizard, recovery codes, trusted-device list) +
+  StepUpDialog + logout wiring + i18n + agent-browser acceptance pass.
+- **S3 — gates** (rides the terminal / file-management / dispatch issues):
+  wire `STEP_UP_REQUIRED` into terminal open, file session open, chat open,
+  `agent_dispatch`, credential-binding writes, `distributable=true`, machine
+  enrollment; per-machine enable flags land with terminal itself per the
+  phase-8 posture.
 
 Effort feel: S1+S2 is a mid-size issue — smaller than #92 (delegated
 approvals), comparable to a W-wave slice; no daemon involvement at all until
