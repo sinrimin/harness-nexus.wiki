@@ -121,3 +121,92 @@ user row and the Stop button.
   flush after the turn ended. (Take-back was exercised only partially in
   the UI — the flush raced the click — but it is the cancel op plus local
   draft prefill.)
+
+## Revision 2026-11-13 — the steering lane + honest stop/state (post-#10)
+
+Two user-reported defects reshaped the interjection and stop paths.
+
+### Stop never reached the adapter (fixed)
+
+The daemon sent `session/cancel` as a JSON-RPC **request with empty
+params**. ACP defines it as a **notification carrying `{sessionId}`**, and
+the official adapter registers the handler notification-only — the SDK
+answers the request form with `-32601` and the daemon's `.catch(()=>{})`
+swallowed it. Every Stop was a silent no-op (probe-verified against
+claude-agent-acp 0.79 and 0.93: request form → `-32601 "Method not
+found"`; only closing the channel — a process-group kill — stopped the
+agent). The test fixture used to answer the request form, which is why
+tests stayed green; it now mirrors the adapter (notification honored,
+request answered `-32601`). `AgentConnection.cancel()` owns the honest
+wire form per dialect (pi keeps its `abort` command).
+
+### Running-but-idle surfaces (fixed)
+
+`LiveSession.busy` was driven by `session_status` events alone; two shapes
+diverged it from the truth and nothing healed it:
+
+- **Orphan output** — an adapter that settles its prompt RPC early and
+  keeps streaming (claude's trailing reaction turns) leaves the daemon
+  idle while chunks pour in. The daemon now runs an **orphan-activity
+  guard**: turn-activity updates while `busy === false` (⇒ no prompt RPC
+  outstanding, since `runPrompt` holds `busy` for its whole life) flip the
+  session active, and a quiesce watch (`HN_ORPHAN_QUIESCE_MS`, 10s
+  default) ends the window — nothing else would (there is no RPC whose
+  finally could). Suppressed 30s after a CANCELLED settle (that trailing
+  output is what the user asked to cut) and during the post-cancel
+  force-settle window.
+- **A lost status emit at a ctl-blip seam** — on every socket reconnect
+  the daemon re-asserts each channel's CURRENT status; the server's
+  `onStream` is idempotent, so the emit is a no-op when nothing was lost
+  and the repair when it was.
+
+The cancel force-settle learned the same distinction (`promptInFlight`):
+a force-settle inside a guard window (no RPC outstanding) now emits the
+idle itself — previously the window would have wedged busy forever.
+
+### Steering — mid-turn interjections land in the RUNNING turn
+
+User expectation: an interjection takes effect at the agent's next tool
+boundary, not after the whole turn. Claude Code supports exactly that
+natively (`_session/steering`; the CLI injects at the next cycle boundary
+and — CLI ≥2.1.286 — moves a foreground tool to the background to join
+the running cycle; the adapter defers turn settlement until the steered
+work completes). The #10 queue stays the FALLBACK lane; steering is the
+primary one:
+
+- `LiveSession.steer` (true for `claude-code`): a busy send still parks
+  (chip, depth-1, `QUEUE_FULL` — unchanged) and THEN forwards
+  `chat:message.steer {sessionId, prompt}` to the daemon. A daemon too
+  old to know the event ignores it — the parked entry flushes at idle, so
+  the flag never strands a message.
+- Daemon `chat:message.steer`: with a busy session and a steering-capable
+  connection it calls `_session/steering` WITH
+  `_meta.steering.idleBehavior:'promptRequired'` — without that flag the
+  adapter would start a DETACHED, unsupervised turn on a settle race
+  (`startedNewTurn`); with it, the adapter answers `promptRequired` and
+  the daemon runs an ordinary supervised prompt instead. `injected` ⇒ the
+  message is in the turn. Every delivery path emits the `hnx/steer.ok`
+  marker FIRST (out-of-band — never the history ring); the server's
+  `onStream` intercepts it, clears the slot (`queue_state(null,
+  flushed:true)`), and echoes the row (`user_message`). Paths that do NOT
+  emit the marker leave the slot parked — the idle flush runs it as the
+  next turn, exactly the pre-steering behavior; a steer can be refused
+  explicitly but never lost silently.
+- Web `fold.ts`: a mid-turn `user_message` echo is an INTERJECTION —
+  prior running rows keep their honest state (a tool still executing is
+  not swept to "completed") and the turn clock is not reset; only a user
+  row + a fresh running step open.
+
+### Related hardening
+
+- The adapter store's version-vs-pin check is #117's (landed on main
+  after this branch forked; re-verified here that all three production
+  dist patches anchor on the real 0.93.0 — the cancel floors the stop
+  fix depends on are live once the store follows its pins).
+- Verified end-to-end on the local rig (agent-browser): Stop settles in
+  <0.5s via the adapter (not the 6s backstop); orphan trailing output
+  flips the rail/button to running and quiesces back; a 4s daemon blip
+  mid-turn keeps the channel + running state, Stop still works after;
+  a mid-turn interjection streams `steered: …` inside the SAME turn with
+  one turn tail, and the settle-race fallback runs it as a clean new
+  turn.
