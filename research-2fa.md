@@ -280,18 +280,24 @@ gate.
   2026-11-12, tracked as #130's prerequisite): scope rule on all three
   outbound surfaces + api-tool auth → row-level association + migration 35.
   Follow-ups recorded there: smoke repairs for stale pre-#95 provider shapes.
-- **S1 — server** (one issue): migration 35 + core fields + auth-service TOTP
-  (login two-step, enroll/enable/disable, recovery codes, step-up + trusted
-  device + logout) + shared schemas + routes + sdk methods + service tests +
-  smoke. CLI untouched (PAT-only).
-- **S2 — web** (same issue or a fast-follow): login step two + Settings
-  security card (enroll wizard, recovery codes, trusted-device list) +
+- **S1 — server** ✅ **shipped** (`feat/130-2fa`, 2026-11-13): migration 36 +
+  core fields + auth-service TOTP (login two-step, enroll/enable/disable,
+  recovery codes, step-up + trusted device + logout) + shared schemas +
+  routes + sdk methods + service tests + smoke. CLI untouched (PAT-only).
+- **S2 — web** ✅ **shipped** (same branch, 2026-11-13): login step two +
+  `/security` page (enroll wizard, recovery codes, trusted-device list) +
   StepUpDialog + logout wiring + i18n + agent-browser acceptance pass.
-- **S3 — gates** (rides the terminal / file-management / dispatch issues):
-  wire `STEP_UP_REQUIRED` into terminal open, file session open, chat open,
-  `agent_dispatch`, credential-binding writes, `distributable=true`, machine
-  enrollment; per-machine enable flags land with terminal itself per the
-  phase-8 posture.
+- **S3 — gates**: ✅ **shipped for every surface that exists today**
+  (2026-11-13). S3a wired `STEP_UP_REQUIRED` into the credential-binding
+  writes and the `distributable=true` flip, with the web retry seam
+  (`StepUpProvider.gate.run` → dialog → retry). S3b gated the realtime
+  surfaces: chat channel open (new + resume; rejoins ride free; the opener
+  socket's handshake-pinned trust cookie satisfies the gate),
+  `agent_dispatch` at the dispatch instant (fresh stamp OR a trust cookie on
+  any of the owner's live /app sockets; a bounce pushes `stepup:required`
+  so the web opens the dialog), and machine enrollment (the machine-ctl
+  mint). Terminal open and file session open ride their own feature issues
+  with the per-machine enable flags, per the phase-8 posture.
 
 Effort feel: S1+S2 is a mid-size issue — smaller than #92 (delegated
 approvals), comparable to a W-wave slice; no daemon involvement at all until
