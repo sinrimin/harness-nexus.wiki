@@ -302,3 +302,35 @@ gate.
 Effort feel: S1+S2 is a mid-size issue — smaller than #92 (delegated
 approvals), comparable to a W-wave slice; no daemon involvement at all until
 terminal/file-management themselves ship.
+
+## 12. Amendment — #134: the proof becomes device-scoped (cookie-only gates)
+
+The shipped v1 satisfied the step-up gate on a fresh **user-row stamp**
+(`users.strong_auth_at`) OR the trusted-device cookie. The stamp arm was the
+flaw: the browser session is a stateless bearer JWT, so a user-scoped stamp
+opened every gate for a **token thief** — the victim's own recent
+verification did the attacker's work. The fix (issue #134):
+
+- Step-up success ALWAYS issues an HttpOnly `hnx_stepup` cookie (default
+  14h, `STEPUP_COOKIE_TTL_MS`), hashed in a new `stepup_tokens` table;
+  "trust this device" keeps issuing `hnx_trust` (14d) as the long arm.
+  Both arms are device-scoped by the cookie jar, revocable, and cleared at
+  logout (rows die with the cookies).
+- `assertStepUp` accepts ONLY the two cookie arms. The stamp remains as an
+  audit/display field. A stolen JWT hits a gate, the dialog fires, and the
+  attacker cannot answer it (localStorage tokens are unreadable to the
+  injected script that exfiltrated the JWT; the cookies are HttpOnly).
+- The /app socket pins BOTH cookies at handshake; the web drops and rebuilds
+  the socket after a successful step-up so socket-leg gates (chat open)
+  pass immediately instead of waiting for an accidental reconnect. The
+  assistant-dispatch scan accepts either arm on any live browser socket —
+  the assistant borrows the human's session, never its own bypass.
+- PAT policy (same issue): the implicitly-all-powerful `api` PAT is
+  retired — REST is JWT-only (machine-ctl keeps its `/api/client/*`
+  whitelist and the /mcp outlet's machine-PAT path), `/app` is JWT-only,
+  and the personal-PAT scope group is intentionally EMPTY until a future
+  surface (e.g. an SSE assistant feed) opts in with an explicit scope.
+  `hnx enroll` flips from MINT (an api PAT creating machines) to ADOPT
+  (validating the web-issued machine PAT via the new
+  `GET /api/client/whoami`); no credential can mint further machine
+  credentials.
