@@ -17,11 +17,12 @@ trusted devices) shipped with #130 and is assumed, not restated.
 
 ## 1. Concept and placement
 
-- **One panel, one root**: the panel is scoped to the live chat session's
-  `cwd` (always inside the machine's `baseWorkspace`). Files, changes, and
-  terminal all address that same root — "the agent's workspace", not "the
-  machine's disk". There is deliberately no machine-level or global entry
-  point in v1 (see §9).
+- **One panel, one root**: the panel browses the machine's `baseWorkspace`
+  (F1 amendment: the tree root is the workspace itself, which always
+  contains the session `cwd` — a per-session root would hide the rest of
+  the workspace for no security gain, since containment is the same). The
+  session's `cwd` becomes the initially-expanded node in a later slice.
+  There is deliberately no machine-level or global entry point in v1 (§9).
 - The panel mounts on the **agent session page** only, toggled from the page
   header; closing the panel closes the workspace session (and the PTY).
 - The platform assistant gets **no** tools on these surfaces in this issue.
@@ -31,7 +32,7 @@ trusted devices) shipped with #130 and is assumed, not restated.
 
 | Control | Files / Changes | Terminal |
 | --- | --- | --- |
-| Step-up gate | **Workspace session open, reads included** — opening the panel's file modes on a machine joins a gated session; parity rule: the covered agent's file reads sit behind the gate, so browser reads must too. | **Every open, reconnect included.** A live PTY is direct code execution — stricter than chat channels, where a rejoin rides free. A page refresh that reopens the terminal re-prompts (within the step-up TTL / trusted device it is silent, by design). |
+| Step-up gate | **Every request, reads included** (F1 amendment of the "session open" sketch — stronger and simpler): each REST call checks the stamp or the trust cookie; parity rule unchanged (the covered agent's file reads sit behind the gate, so browser reads must too), and logout now invalidates reads synchronously. | **Every open, reconnect included.** A live PTY is direct code execution — stricter than chat channels, where a rejoin rides free. A page refresh that reopens the terminal re-prompts (within the step-up TTL / trusted device it is silent, by design). |
 | Per-machine switch | follows `baseWorkspace` being set (the workspace root is already an explicit exposure boundary; no extra switch). | `remoteTerminalEnabled`, **default off** — same posture as `remoteChatEnabled`. |
 | Capability bit | `files` | `terminal` (+ `terminal` implies nothing else) |
 | Old daemon | typed 409 + "upgrade hnx on the machine" hint (the `sessions-delete` precedent: refuse, never time out on a request the daemon cannot answer). | same |
