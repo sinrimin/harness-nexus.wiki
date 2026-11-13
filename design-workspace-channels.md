@@ -1,6 +1,6 @@
 # Workspace channels — file manager, changes view, web terminal
 
-Issue: #131. Status: **design** (not yet implemented).
+Issue: #131. Status: **F1–F3 shipped** (file manager read/write + changes mode); F4 (terminal) pending — §10.
 
 The agent session page gains a **workspace panel**: a right-hand, collapsible
 panel over the session's working directory with three modes — **Files**,
@@ -170,6 +170,41 @@ not suggestions.
 - No git write operations (no stage/commit/push) — this is an observation
   surface; corrections go through the agent or the terminal.
 
+### 6.1 Shipped shape (F3)
+
+- Browser leg is REST like every other panel call:
+  `GET /api/machines/:id/files/git-status` and `…/files/git-diff`, both
+  behind the same per-request step-up gate. The daemon shells out to the
+  machine's `git` (read-only subcommands, 8 s timeout, capped buffers).
+- **Repo anchoring**: BOTH ops resolve the repository from the workspace
+  root (git walks up parent directories, so the workspace may be a
+  subdirectory of the repo) — the same anchor the panel always queries.
+  A repo nested in a subdirectory with a non-repo root answers `notRepo`.
+- Status is `--porcelain=v1 -z --untracked-files=all`, parsed NUL-safely
+  (rename/copy records consume their trailing orig-path record); XY folds
+  to ONE display letter — `'??'`→`?`, otherwise the non-space column —
+  capped at 1024 rows with an honest `truncated` flag. `notRepo` is a
+  VALUE on the reply, never an error.
+- The diff request carries a REPO-RELATIVE path (exactly what the status
+  list reports); the daemon joins it against the repo top and THEN
+  containment-checks against the workspace root — when the workspace is a
+  subdirectory of the repo, a repo-side change outside the workspace is a
+  typed `escape` refusal (400 `FILES_ESCAPE`), rendered as an honest row.
+  The server pre-checks only the root itself (it cannot normalize a
+  repo-relative path without knowing the repo top).
+- The reply is the two SIDES' full text (HEAD blob via `git show`, empty
+  for missing-in-HEAD/unborn-branch; worktree file, empty for deleted) —
+  either side over 2 MiB is a typed `too-large` refusal (413), and a NUL
+  in either side answers `binary: true` with the contents omitted.
+- The in-house renderer (`apps/web/src/lib/diff.ts`): common
+  prefix/suffix trim, LCS DP over the middle when ≤ 4 M cells, otherwise
+  ONE coarse replace block (bounded, never quadratic); context runs
+  longer than 8 lines collapse to 3 + skip-marker + 3; DOM output is
+  capped at 4000 rows. Status letters render as flat mapped-ink glyphs
+  (the letter itself is one channel, the ink the second — chip surfaces
+  stay out), and +/- rows tint via the existing `ok`/`danger` token
+  utilities with the mark always printed.
+
 ## 7. Terminal mode
 
 - In-browser terminal emulator is an npm dependency, **bundled and
@@ -211,7 +246,10 @@ not suggestions.
    (atomic temp-sibling commit), mkdir/move/remove, the full §5.2
    interaction spec (drop targeting, per-file progress/retry, folder drops),
    inline rename, confirmed delete, textarea edit with confirmed save.
-3. **F3 — changes mode**: gitstatus/gitdiff ops + the diff renderer.
+3. **F3 — changes mode** ✅ **shipped**: gitstatus/gitdiff daemon ops + REST
+   routes (repo anchoring at the workspace root, repo-relative diff paths,
+   typed escape/too-large/binary answers — §6.1), the in-house diff renderer
+   (trim + bounded LCS + context collapse), the Files/Changes tab strip.
 4. **F4 — terminal**: pty dep + env scrub, terminal session lifecycle
    (budget, idle TTL, disconnect kill), emulator wiring, per-machine switch.
 
