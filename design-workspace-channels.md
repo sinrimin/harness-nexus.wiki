@@ -1,6 +1,6 @@
 # Workspace channels — file manager, changes view, web terminal
 
-Issue: #131. Status: **F1–F3 shipped** (file manager read/write + changes mode); F4 (terminal) pending — §10.
+Issue: #131. Status: **shipped** (F1–F4: file manager read/write, changes mode, terminal).
 
 The agent session page gains a **workspace panel**: a right-hand, collapsible
 panel over the session's working directory with three modes — **Files**,
@@ -102,6 +102,8 @@ ack or times out (`FILES_OP_TIMEOUT_MS`, default 10 s).
 | browser → daemon | `terminal:resize` | `{cols, rows}` |
 | daemon → browser | `terminal:data` | `data: base64` — PTY output frames |
 | daemon → browser | `terminal:exit` | `{exitCode}` then `terminal:ended` |
+| browser → daemon | `terminal:close` | the panel/tab closed while the SPA stayed alive — the PTY closes with it (shipped addition) |
+| daemon → browser | `terminal:closed` | `{reason: idle / viewer-gone / server-shutdown / machine-offline}` — the visible `[closed: …]` footer (shipped addition) |
 
 The server is a pure router for these (ownership + budget + gate at `start`,
 relay afterwards). One PTY per terminal session; a second `start` on a live
@@ -217,6 +219,42 @@ not suggestions.
 - The idle sweep and the budget close terminals with the same visible
   `[closed: idle]` / `[closed: budget]` footer — never a silent blank.
 
+### 7.1 Shipped shape (F4)
+
+- The wire rides the /app and /ctl sockets exactly as §3.2 sketches, plus
+  `terminal:close` (browser) and `terminal:closed` (server push) so a
+  panel/tab close kills the PTY even while the SPA socket stays alive.
+- The gate ladder runs in `TerminalService` on EVERY open: ownership →
+  `remoteTerminalEnabled` (machine switch, default off, confirm-first in
+  the web UI — same tier as chat) → presence → `terminal` capability →
+  step-up (the opener socket's pinned trust cookie satisfies it) → cwd
+  containment (`WORKSPACE_INVALID` for outside OR nonexistent — refused,
+  never redirected) → per-machine budget (`TERM_MAX_PER_MACHINE`, default
+  2). Open/close are logged server-side with cwd and exit code;
+  keystrokes are relayed and never recorded.
+- Lifetime: idle sweep `TERM_IDLE_TTL_MS` (default 30 min, ON — 0
+  disables), viewer-socket death and panel close kill the PTY (no grace),
+  server shutdown and machine-offline close with the visible reasons.
+- Daemon side: node-pty is an OPTIONAL native dependency — loaded lazily
+  at boot, and the `terminal` capability is advertised only when it
+  loaded (machine:hello is gated on the load, so the bit always tells the
+  truth; a failed native build answers the typed `DAEMON_NO_TERMINAL`
+  refusal, never a timeout). The PTY env is the five-key whitelist
+  (`TERM`, `COLORTERM` constants; `HOME`, `PATH`, `LANG` copied by value)
+  — the daemon env with the machine token is never inherited. The cwd
+  goes through the same double containment as every file op.
+- Web: `@xterm/xterm` + fit addon bundled (self-hosted, zero outbound
+  assets; `--app-font-mono`, surface colors from the well tokens).
+  Resize is throttled to 100 ms; a STEP_UP_REQUIRED bounce opens the
+  shared step-up dialog and retries once; every terminal state renders a
+  visible footer — `[exited (code N)]` with a reopen button (a FRESH
+  gated open), or `[closed: idle/viewer gone/…]` — never a silent blank.
+- Teardown discipline (test-hardened): each open attempt owns its own
+  terminal id; an ack that lands after the view unmounted closes the
+  terminal immediately (a disposed run must never leave a live PTY), and
+  effect re-runs (reopen, dev double-mount) never close each other's
+  terminals.
+
 ## 8. i18n and design language
 
 - Mode labels: Files / Changes / Terminal — 文件 / 改动 / 终端. Full en/zh
@@ -250,8 +288,11 @@ not suggestions.
    routes (repo anchoring at the workspace root, repo-relative diff paths,
    typed escape/too-large/binary answers — §6.1), the in-house diff renderer
    (trim + bounded LCS + context collapse), the Files/Changes tab strip.
-4. **F4 — terminal**: pty dep + env scrub, terminal session lifecycle
-   (budget, idle TTL, disconnect kill), emulator wiring, per-machine switch.
+4. **F4 — terminal** ✅ **shipped**: optional node-pty + the five-key env
+   whitelist, the every-open gate ladder + budget/idle/close lifecycle
+   (§7.1), self-hosted xterm with visible state footers, the machine-page
+   confirm-first switch, and the packaging check (optionalDependency —
+   native-build failure degrades to the typed refusal).
 
 Each slice lands test-complete (unit + gate lifecycle + agent-browser pass);
 F4 additionally needs the daemon packaging check for the native pty dep.
