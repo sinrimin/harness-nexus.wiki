@@ -1,0 +1,216 @@
+# Workspace channels — file manager, changes view, web terminal
+
+Issue: #131. Status: **design** (not yet implemented).
+
+The agent session page gains a **workspace panel**: a right-hand, collapsible
+panel over the session's working directory with three modes — **Files**,
+**Changes** (git), and **Terminal**. This is the durable design doc for all
+three; the security substrate they ride (TOTP second factor, step-up ledger,
+trusted devices) shipped with #130 and is assumed, not restated.
+
+```
+┌─ Agent session page ──────────────────────────┬─ Workspace panel ──────┐
+│  transcript / composer                        │ [Files|Changes|Term.] │
+│                                               │  (tree / diff / pty)  │
+└───────────────────────────────────────────────┴───────────────────────┘
+```
+
+## 1. Concept and placement
+
+- **One panel, one root**: the panel is scoped to the live chat session's
+  `cwd` (always inside the machine's `baseWorkspace`). Files, changes, and
+  terminal all address that same root — "the agent's workspace", not "the
+  machine's disk". There is deliberately no machine-level or global entry
+  point in v1 (see §9).
+- The panel mounts on the **agent session page** only, toggled from the page
+  header; closing the panel closes the workspace session (and the PTY).
+- The platform assistant gets **no** tools on these surfaces in this issue.
+  Driven execution is `agent_dispatch`'s job and is already gated.
+
+## 2. Security model (normative)
+
+| Control | Files / Changes | Terminal |
+| --- | --- | --- |
+| Step-up gate | **Workspace session open, reads included** — opening the panel's file modes on a machine joins a gated session; parity rule: the covered agent's file reads sit behind the gate, so browser reads must too. | **Every open, reconnect included.** A live PTY is direct code execution — stricter than chat channels, where a rejoin rides free. A page refresh that reopens the terminal re-prompts (within the step-up TTL / trusted device it is silent, by design). |
+| Per-machine switch | follows `baseWorkspace` being set (the workspace root is already an explicit exposure boundary; no extra switch). | `remoteTerminalEnabled`, **default off** — same posture as `remoteChatEnabled`. |
+| Capability bit | `files` | `terminal` (+ `terminal` implies nothing else) |
+| Old daemon | typed 409 + "upgrade hnx on the machine" hint (the `sessions-delete` precedent: refuse, never time out on a request the daemon cannot answer). | same |
+| Ownership | chat channels are owner-only; workspace sessions inherit that (the panel only exists inside an owned session). | same |
+| Audit | `files` axis: session open/close, write-side ops (write/move/remove/mkdir) with target path. Contents are never recorded. | `terminal` axis: open/close with cwd + exit code. **Keystrokes are never recorded** (a keylog is a privacy liability and a secondary leak surface). |
+
+Hard rules that live in the daemon (the server never inspects machine paths —
+containment is enforced where the filesystem is):
+
+- **Path containment, twice**: every requested path resolves under
+  `baseWorkspace` (prefix check after normalization, machine-appropriate
+  normalization — a Linux server must not `resolve()` a Windows machine's
+  `D:\code`), **then** a realpath pass rejects symlink escapes. Both checks
+  run daemon-side on every operation; server-side tests mirror the negative
+  matrix (absolute-path injection, `..` traversal, symlink hop).
+- **PTY environment scrubbing**: the shell spawns with a minimal env —
+  `TERM=xterm-256color`, `COLORTERM=truecolor`, `HOME`, `PATH`, `LANG` —
+  and **never** the daemon process env, which carries the machine token.
+  Spawning with inherited env would hand every shell the machine credential.
+- **Invalid cwd is refused, not redirected**: a requested terminal/workspace
+  root outside `baseWorkspace` answers a typed refusal (`WORKSPACE_INVALID`
+  semantics). Silent fallback to the workspace root is forbidden — an honest
+  error beats a shell in the wrong place.
+- **Lifetime**: terminal cap per machine (`TERM_MAX_PER_MACHINE`, default 2)
+  and terminal idle TTL **on by default** (`TERM_IDLE_TTL_MS`, default
+  30 min — a forgotten shell must not live forever; chat's TTL is opt-in,
+  the terminal's is opt-out). Socket disconnect closes the PTY: **no viewer
+  grace in v1** — refresh ends the terminal. Accepted trade-off, revisited
+  in §9.
+
+## 3. Wire protocol
+
+Everything rides the existing namespaces: browser ↔ `/app`, server ↔ `/ctl`.
+The daemon has no HTTP surface; there is no exception #4.
+
+### 3.1 FS operations (request/response, coordinator pattern)
+
+Same shape as the workspace-listing coordinator: the server holds a pending
+map, forwards to the machine's `/ctl` room with a request id, resolves the
+ack or times out (`FILES_OP_TIMEOUT_MS`, default 10 s).
+
+| Browser event | `/ctl` event | Payload → ack |
+| --- | --- | --- |
+| `files:session.open` | `files:session.open` | `{machineId}` → gated join (§2); ack `{root}` |
+| `files:list` | `files:list` | `{path}` → `{entries: [{name, path, dir, size, modTime}]}` (dirs first, lazy — children on expand) |
+| `files:read.begin` | `files:read.begin` | `{path}` → `{readId, size, binary}` (over threshold → `binary`, no chunks) |
+| `files:read.chunk` | `files:read.chunk` | `{readId, offset, bytes}` → `{data: base64}` |
+| `files:write.begin` | `files:write.begin` | `{path, size}` → `{writeId}` (mkdir -p parent) |
+| `files:write.chunk` | `files:write.chunk` | `{writeId, offset, data: base64}` → `{received}` |
+| `files:write.end` | `files:write.end` | `{writeId}` → `{path, size}` |
+| `files:mkdir` / `files:move` / `files:remove` | same | `{path}` / `{from, to}` / `{path}` → entry / ok (remove refuses the workspace root) |
+| `files:gitstatus` | `files:gitstatus` | `{cwd}` → `{files: [{path, status}], notRepo?}` (porcelain, one line per entry) |
+| `files:gitdiff` | `files:gitdiff` | `{cwd, path}` → `{original, modified, binary}` (HEAD vs worktree, NUL sniff → binary) |
+
+- **Chunking**: chunk ceiling derives from the socket `maxHttpBufferSize`
+  (default 1 MiB); base64 grows payloads 4/3 — chunk at 512 KiB. A read or
+  write larger than the preview/upload threshold (§5) is still allowed, just
+  chunked; progress is client-side from `offset`/`size`.
+- Base64 on the wire (not UTF-8 text) keeps binary safety in one code path.
+
+### 3.2 Terminal (stream, not request/response)
+
+| Direction | Event | Payload |
+| --- | --- | --- |
+| browser → daemon | `terminal:start` | `{cwd, cols, rows}` → ack `{pid}`; gated per §2 on **every** start |
+| browser → daemon | `terminal:input` | `{data}` — raw keystrokes incl. escape sequences (UTF-8 string) |
+| browser → daemon | `terminal:resize` | `{cols, rows}` |
+| daemon → browser | `terminal:data` | `data: base64` — PTY output frames |
+| daemon → browser | `terminal:exit` | `{exitCode}` then `terminal:ended` |
+
+The server is a pure router for these (ownership + budget + gate at `start`,
+relay afterwards). One PTY per terminal session; a second `start` on a live
+session is a typed refusal.
+
+## 4. Server-side session model
+
+- **Workspace session** (file/changes modes): membership room
+  `files:<machineId>:<userId>` joined after the gate; every FS relay checks
+  membership. Panel close leaves the room. No server-side state beyond the
+  room and the coordinator pendings.
+- **Terminal session**: a small record (machine, owner, pid, openedAt,
+  lastOutputAt) in the realtime service — enough for the budget, the idle
+  sweep, and `stop()` teardown; deliberately NOT a chat channel (no tab-bar
+  presence, no snapshot entry in v1).
+
+## 5. Files mode — interaction spec (normative)
+
+This surface is a **redo**: an earlier file-management interaction shipped
+uncomfortable and is replaced wholesale. The rules below are requirements,
+not suggestions.
+
+### 5.1 Tree
+
+- Lazy: expanding a directory fetches its children only. Refresh is
+  per-directory (node-level action), not global.
+- Toolbar: refresh, upload, new file, new folder — **every tree action has a
+  button; drag-and-drop is an accelerator, never the only path**.
+- Inline rename; delete and overwrite are confirmed (`ConfirmDialog`,
+  destructive conventions).
+- Keyboard operable: arrows to traverse, Enter to open, Delete to act.
+
+### 5.2 Upload — the drop-targeting rules (the headline fix)
+
+- **Valid drop targets are directory nodes and one always-visible drop
+  strip** pinned to the panel's top showing "upload to `<current dir>`".
+  Nothing else accepts a drop.
+- While dragging, the target under the pointer highlights **and renders the
+  absolute destination path**. No destination is ever inferred from where
+  the pointer happens to land: a drop on empty panel space, a file node, or
+  outside a valid target is **rejected with a visible hint** (toast naming
+  the valid targets) — never silently uploaded to the tree root or the
+  session cwd.
+- Folder drops recurse (`webkitGetAsEntry` traversal); each file uploads
+  independently with **its own progress row and individual retry on
+  failure** — one failed file never blocks or fails the batch.
+- Chunked per §3.1; the progress bar is driven by `offset/size`.
+
+### 5.3 Preview / edit / download
+
+- Text ≤ 2 MiB previews inline (mono Well; read-only render, no execution of
+  any embedded content). Larger or binary (NUL-sniffed) answers a plain
+  "download" affordance — never a frozen pane.
+- Text files are editable in a plain textarea with an explicit **Save**
+  (dirty marker; Cmd/Ctrl+S binds); save is a confirmed overwrite. No
+  editor component in v1 (§9).
+- Download streams chunks to a blob client-side.
+
+## 6. Changes mode
+
+- `files:gitstatus` on the session cwd → flat change list, status-colored
+  (`--signal` discipline: status is data-mapped, never free color).
+- Selecting an entry loads `files:gitdiff` into a read-only, in-house
+  diff renderer (line pairs, +/- gutter marks). Binary files show the
+  honest "binary" row. Non-repo directory → empty state saying so.
+- No git write operations (no stage/commit/push) — this is an observation
+  surface; corrections go through the agent or the terminal.
+
+## 7. Terminal mode
+
+- In-browser terminal emulator is an npm dependency, **bundled and
+  self-hosted** (zero outbound assets; font is the product's IBM Plex Mono;
+  ANSI palette derived from the design tokens, dark well background).
+- Wiring: fit-on-mount, `ResizeObserver` with ~100 ms resize throttle,
+  input → `terminal:input`, output frames → base64-decode → `write`.
+- Exit/ended render a one-line footer (`[exited (code N)]` + a reopen
+  button). Reopen = a fresh gated `start`.
+- The idle sweep and the budget close terminals with the same visible
+  `[closed: idle]` / `[closed: budget]` footer — never a silent blank.
+
+## 8. i18n and design language
+
+- Mode labels: Files / Changes / Terminal — 文件 / 改动 / 终端. Full en/zh
+  pairs; wire values (status letters, event names) stay English in both.
+- Everything renders through kit devices (Panel/Well/ConfirmDialog/…); the
+  tree is a kit-level primitive if a second consumer appears, until then it
+  stays a panel-local component. `data-state` truth for status coloring.
+
+## 9. Non-goals and upgrade paths
+
+- **No SFTP**/full transfer protocol — chunked events suffice for the scale.
+- **No in-browser IDE** (heavy editor component) — v1 is textarea + diff
+  renderer; an editor upgrade stays possible without protocol changes.
+- **No multi-terminal tab bar / no PTY survival across disconnect** — the
+  chat channel machinery (snapshot, viewer grace) is the documented upgrade
+  path if refresh-kills-the-terminal proves annoying in practice.
+- **No assistant tools** on these surfaces (§1).
+- Machine-scoped browsing outside a chat session (a machine-detail file tab)
+  is a possible later entry point; v1 keeps one surface.
+
+## 10. Slicing
+
+1. **F1 — fs read path**: daemon ops (list/stat/read chunked, containment +
+   realpath), server coordinator + gated workspace session, tree + preview +
+   download. (Biggest chunk; ships the gate and the tree.)
+2. **F2 — fs write path**: write chunks, mkdir/move/remove, upload
+   interaction spec (§5.2) end-to-end, inline edit + confirmations.
+3. **F3 — changes mode**: gitstatus/gitdiff ops + the diff renderer.
+4. **F4 — terminal**: pty dep + env scrub, terminal session lifecycle
+   (budget, idle TTL, disconnect kill), emulator wiring, per-machine switch.
+
+Each slice lands test-complete (unit + gate lifecycle + agent-browser pass);
+F4 additionally needs the daemon packaging check for the native pty dep.
