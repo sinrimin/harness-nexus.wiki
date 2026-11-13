@@ -204,11 +204,13 @@ not suggestions.
 
 ## 10. Slicing
 
-1. **F1 — fs read path**: daemon ops (list/stat/read chunked, containment +
-   realpath), server coordinator + gated workspace session, tree + preview +
-   download. (Biggest chunk; ships the gate and the tree.)
-2. **F2 — fs write path**: write chunks, mkdir/move/remove, upload
-   interaction spec (§5.2) end-to-end, inline edit + confirmations.
+1. **F1 — fs read path** ✅ **shipped**: daemon ops (list/stat/read chunked,
+   containment + realpath), coordinator, three REST routes, tree + preview +
+   download, the per-request gate.
+2. **F2 — fs write path** ✅ **shipped**: chunked size-declared uploads
+   (atomic temp-sibling commit), mkdir/move/remove, the full §5.2
+   interaction spec (drop targeting, per-file progress/retry, folder drops),
+   inline rename, confirmed delete, textarea edit with confirmed save.
 3. **F3 — changes mode**: gitstatus/gitdiff ops + the diff renderer.
 4. **F4 — terminal**: pty dep + env scrub, terminal session lifecycle
    (budget, idle TTL, disconnect kill), emulator wiring, per-machine switch.
