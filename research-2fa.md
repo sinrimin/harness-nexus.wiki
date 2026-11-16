@@ -320,9 +320,13 @@ verification did the attacker's work. The fix (issue #134):
   audit/display field. A stolen JWT hits a gate, the dialog fires, and the
   attacker cannot answer it (localStorage tokens are unreadable to the
   injected script that exfiltrated the JWT; the cookies are HttpOnly).
-- The /app socket pins BOTH cookies at handshake; the web drops and rebuilds
-  the socket after a successful step-up so socket-leg gates (chat open)
-  pass immediately instead of waiting for an accidental reconnect. The
+- The /app socket pins BOTH cookies at handshake; after a successful
+  step-up the web redials the socket's ENGINE (manager-level reconnect,
+  same socket instance) so socket-leg gates (chat open) pass immediately
+  instead of waiting for an accidental reconnect. An instance swap was
+  tried first and reverted: every mounted page's event listeners are bound
+  to the instance, so the rebuilt socket was deaf — user-message echoes,
+  queue flushes, and pushes went unseen until a manual refresh. The
   assistant-dispatch scan accepts either arm on any live browser socket —
   the assistant borrows the human's session, never its own bypass.
 - PAT policy (same issue): the implicitly-all-powerful `api` PAT is
