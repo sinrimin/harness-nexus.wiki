@@ -329,6 +329,17 @@ verification did the attacker's work. The fix (issue #134):
   queue flushes, and pushes went unseen until a manual refresh. The
   assistant-dispatch scan accepts either arm on any live browser socket —
   the assistant borrows the human's session, never its own bypass.
+- Coverage audit (#136): two more surfaces joined the gate list. The
+  runtime-config upsert (`PUT /api/machines/:id/runtime-config/:target`)
+  is where three gated families converge on one write — an arbitrary
+  `baseUrl` (the llm-providers rationale), deployment of a distributable
+  credential's plaintext onto the machine (the credentials rationale), and
+  a dispatched apply-config job (the execution rationale). PAT creation
+  (`POST /api/pats`) gates the MINT: a PAT may be non-expiring, so minting
+  converts a stolen JWT into a standing credential; the marketplace scope
+  is read-only today, but future scope groups inherit the gate instead of
+  retrofitting it. PAT revocation and listing stay open on purpose — a
+  leaked token's kill switch must stay low-friction.
 - PAT policy (same issue): the implicitly-all-powerful `api` PAT is
   retired — REST is JWT-only (machine-ctl keeps its `/api/client/*`
   whitelist and the /mcp outlet's machine-PAT path), `/app` is JWT-only,
