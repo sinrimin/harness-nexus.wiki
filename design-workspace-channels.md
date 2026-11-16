@@ -23,8 +23,17 @@ trusted devices) shipped with #130 and is assumed, not restated.
   the workspace for no security gain, since containment is the same). The
   session's `cwd` becomes the initially-expanded node in a later slice.
   There is deliberately no machine-level or global entry point in v1 (§9).
-- The panel mounts on the **agent session page** only, toggled from the page
-  header; closing the panel closes the workspace session (and the PTY).
+- #139 split the surfaces by context. The SIDE PANEL on the agent session
+  page keeps Files + Changes ONLY, both re-anchored to the ACTIVE session's
+  cwd on every switch (tree expands the ancestor chain; Changes resolves
+  its repo from the session cwd) and re-keyed per machine. The TERMINAL and
+  a ROOT-workspace file manager (full Files set, no Changes) became
+  machine-scoped documents in the CHANNEL TAB STRIP: pure icon buttons left
+  of the cleanup control (agent page only — that is where the active
+  machine is known), at most one tab of each kind, both chat pages can show
+  them, and the views STAY MOUNTED (hidden when inactive) so a live PTY and
+  a half-expanded tree survive every switch. Closing the panel/tab closes
+  the workspace session (and the PTY).
 - The platform assistant gets **no** tools on these surfaces in this issue.
   Driven execution is `agent_dispatch`'s job and is already gated.
 
@@ -117,8 +126,9 @@ session is a typed refusal.
   room and the coordinator pendings.
 - **Terminal session**: a small record (machine, owner, pid, openedAt,
   lastOutputAt) in the realtime service — enough for the budget, the idle
-  sweep, and `stop()` teardown; deliberately NOT a chat channel (no tab-bar
-  presence, no snapshot entry in v1).
+  sweep, and `stop()` teardown; deliberately NOT a chat channel (no
+  SERVER-side channel identity, no snapshot entry in v1 — the #139 tab-bar
+  presence is a pure client construct over the same terminal:open event).
 
 ## 5. Files mode — interaction spec (normative)
 
@@ -268,9 +278,11 @@ not suggestions.
 - **No SFTP**/full transfer protocol — chunked events suffice for the scale.
 - **No in-browser IDE** (heavy editor component) — v1 is textarea + diff
   renderer; an editor upgrade stays possible without protocol changes.
-- **No multi-terminal tab bar / no PTY survival across disconnect** — the
-  chat channel machinery (snapshot, viewer grace) is the documented upgrade
-  path if refresh-kills-the-terminal proves annoying in practice.
+- **No multi-terminal tab bar** (one terminal tab globally in v1) and still
+  **no PTY survival across disconnect/refresh** — the #139 tab is a
+  CLIENT-side document; the terminal is still not a server-side channel.
+  The chat channel machinery (snapshot, viewer grace) remains the
+  documented upgrade path if refresh-kills-the-terminal proves annoying.
 - **No assistant tools** on these surfaces (§1).
 - Machine-scoped browsing outside a chat session (a machine-detail file tab)
   is a possible later entry point; v1 keeps one surface.
