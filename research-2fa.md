@@ -329,6 +329,22 @@ verification did the attacker's work. The fix (issue #134):
   queue flushes, and pushes went unseen until a manual refresh. The
   assistant-dispatch scan accepts either arm on any live browser socket —
   the assistant borrows the human's session, never its own bypass.
+- Coverage audit round 2 (#137): the credential BEACON closed — the raw
+  query-models arm (baseUrl + credentialName, no providerId) sent a
+  decrypted credential as the API key to a caller-chosen URL; the whole
+  probe is gated now. The machine job queue (npm pins, apply-config,
+  plugin installs, profile deploys) joined the execution-family gate at
+  the route, before any machine resolution. Admin surfaces: user minting,
+  role changes, and EVERY system-settings write (policy call: the whole
+  settings surface is gated — instance-wide, rarely touched, friction
+  rounds to zero). Deliberately NOT gated (audited): profile/resource
+  authoring (machine-side apply rides the gated job queue; CLI-side
+  install lands on the CLI's own machine — residual: profile poisoning
+  accepted against per-edit dialog friction), inventory scan/import
+  (read-only, daemon-side redaction), machine PATCH (scope redefinition
+  whose consumers each carry their own gate), mcp-servers connect and
+  refresh (operational dials of gated definitions), deletes and cancels
+  (revocation stays low-friction).
 - Coverage audit (#136): two more surfaces joined the gate list. The
   runtime-config upsert (`PUT /api/machines/:id/runtime-config/:target`)
   is where three gated families converge on one write — an arbitrary
