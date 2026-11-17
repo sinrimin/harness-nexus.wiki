@@ -24,9 +24,13 @@ trusted devices) shipped with #130 and is assumed, not restated.
   session's `cwd` becomes the initially-expanded node in a later slice.
   There is deliberately no machine-level or global entry point in v1 (§9).
 - #139 split the surfaces by context. The SIDE PANEL on the agent session
-  page keeps Files + Changes ONLY, both re-anchored to the ACTIVE session's
-  cwd on every switch (tree expands the ancestor chain; Changes resolves
-  its repo from the session cwd) and re-keyed per machine. The TERMINAL and
+  page keeps Files + Changes ONLY, both bound to the ACTIVE session's cwd
+  on every switch and re-keyed per machine. After acceptance feedback the
+  session panel's tree is ROOTED at the session cwd (the panel IS the
+  session's project directory), superseding the F1 base-root + expanded
+  chain for this variant — a cwd outside the base falls back to the base
+  tree (containment is server-side either way); the ROOT tab keeps the
+  base-rooted tree. Changes resolves its repo from the session cwd. The TERMINAL and
   a ROOT-workspace file manager (full Files set, no Changes) became
   machine-scoped documents in the CHANNEL TAB STRIP: pure icon buttons left
   of the cleanup control (agent page only — that is where the active
