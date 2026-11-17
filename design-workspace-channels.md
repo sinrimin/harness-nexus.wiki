@@ -30,14 +30,22 @@ trusted devices) shipped with #130 and is assumed, not restated.
   session's project directory), superseding the F1 base-root + expanded
   chain for this variant — a cwd outside the base falls back to the base
   tree (containment is server-side either way); the ROOT tab keeps the
-  base-rooted tree. Changes resolves its repo from the session cwd. The TERMINAL and
+  base-rooted tree. Changes resolves its repo from the session cwd. #140:
+  a session whose cwd sits OUTSIDE the base (foreign/legacy sessions) shows
+  an honest notice instead of the base tree — the panel cannot follow it
+  there (containment); and the directory-less open (the assistant dispatch
+  path) no longer defaults to the agent's config directory outside the
+  base. The TERMINAL and
   a ROOT-workspace file manager (full Files set, no Changes) became
   machine-scoped documents in the CHANNEL TAB STRIP: pure icon buttons left
   of the cleanup control (agent page only — that is where the active
   machine is known), at most one tab of each kind, both chat pages can show
   them, and the views STAY MOUNTED (hidden when inactive) so a live PTY and
   a half-expanded tree survive every switch. Closing the panel/tab closes
-  the workspace session (and the PTY).
+  the workspace session (and the PTY). #140: the PTY shell is the USER'S
+  configured one — `$SHELL`, then the passwd login shell for the daemon's
+  uid, `/bin/sh` floor — spawned as a LOGIN shell so the user's profile
+  (completions, aliases) loads; dash-as-/bin/sh had no Tab completion.
 - The platform assistant gets **no** tools on these surfaces in this issue.
   Driven execution is `agent_dispatch`'s job and is already gated.
 
