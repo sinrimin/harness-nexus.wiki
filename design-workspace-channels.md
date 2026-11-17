@@ -35,7 +35,18 @@ trusted devices) shipped with #130 and is assumed, not restated.
   an honest notice instead of the base tree — the panel cannot follow it
   there (containment); and the directory-less open (the assistant dispatch
   path) no longer defaults to the agent's config directory outside the
-  base. The TERMINAL and
+  base. #142 generalizes the root set: `Machine.baseWorkspaces` is a LIST
+  (up to 8; sqlite migration backfills the single value), containment is
+  "under ANY base" everywhere (chat open validation, the workspace listing,
+  every files op, the terminal), and the server passes the CONTAINING base
+  to the daemon as the per-op root — the daemon's single-root contract is
+  unchanged. The directory picker's first level IS the base list, a typed
+  path outside every base is refused INLINE (the dialog stays open;
+  open-refusal codes map inline too), and the root files tab plus the
+  @-file picker list the bases as their first level. #143 closes the
+  contract: a FRESH open must carry an explicit full project directory —
+  DIRECTORY_REQUIRED / WORKSPACE_NOT_SET / WORKSPACE_INVALID refusals, no
+  default anywhere. The TERMINAL and
   a ROOT-workspace file manager (full Files set, no Changes) became
   machine-scoped documents in the CHANNEL TAB STRIP: pure icon buttons left
   of the cleanup control (agent page only — that is where the active
